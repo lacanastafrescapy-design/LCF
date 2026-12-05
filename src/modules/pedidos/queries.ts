@@ -23,7 +23,13 @@ export type PedidoLista = {
   estado: EstadoPedido;
   total: number;
   cerrado_en: string | null;
-  cliente: { id: string; nombre: string; zona: string | null; telefono: string | null };
+  cliente: {
+    id: string;
+    nombre: string;
+    zona: string | null;
+    telefono: string | null;
+    tipo: string;
+  };
 };
 
 export type Pedido = PedidoLista & {
@@ -39,7 +45,7 @@ export type Pedido = PedidoLista & {
 };
 
 const COLUMNAS_LISTA =
-  "id, numero, fecha, fecha_entrega, estado, total, cerrado_en, cliente:clientes!cliente_id(id, nombre, zona, telefono)";
+  "id, numero, fecha, fecha_entrega, estado, total, cerrado_en, cliente:clientes!cliente_id(id, nombre, zona, telefono, tipo)";
 
 function aNumeros<T extends Record<string, unknown>>(fila: T, campos: (keyof T)[]): T {
   const copia = { ...fila };
@@ -112,7 +118,7 @@ export async function opcionesFormulario() {
   const [clientes, productos] = await Promise.all([
     supabase
       .from("clientes")
-      .select("id, nombre, zona")
+      .select("id, nombre, zona, tipo")
       .eq("activo", true)
       .order("nombre")
       .limit(2000),
@@ -124,7 +130,12 @@ export async function opcionesFormulario() {
       .limit(1000),
   ]);
   return {
-    clientes: (clientes.data ?? []) as { id: string; nombre: string; zona: string | null }[],
+    clientes: (clientes.data ?? []) as {
+      id: string;
+      nombre: string;
+      zona: string | null;
+      tipo?: string;
+    }[],
     productos: (
       (productos.data ?? []) as { id: string; nombre: string; unidad: string; precio: number }[]
     ).map((p) => ({ ...p, precio: Number(p.precio) })),

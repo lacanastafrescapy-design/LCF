@@ -32,6 +32,7 @@ export default async function PaginaEditarPedido({ params }: { params: Promise<{
           cliente: {
             id: pedido.cliente.id,
             nombre: pedido.cliente.nombre,
+            tipo: pedido.cliente.tipo,
             zona: pedido.cliente.zona,
           },
           fecha_entrega: pedido.fecha_entrega,

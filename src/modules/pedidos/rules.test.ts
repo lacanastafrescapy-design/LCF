@@ -58,11 +58,12 @@ describe("resumenParaCliente", () => {
       total: 57500,
       renglones: [{ descripcion: "Tomate", unidad: "kg", cantidad: 2.5, subtotal: 37500 }],
     });
-    expect(texto).toContain("Hola Ana!");
-    expect(texto).toContain("Entrega: 20/12/2026");
-    expect(texto).toContain("• 2,5 kg Tomate: Gs. 37.500");
-    expect(texto).toContain("Envío: Gs. 20.000");
-    expect(texto).toContain("Total: Gs. 57.500");
+    expect(texto).toContain("¡Hola Ana! 😊 Recibimos tu pedido");
+    expect(texto).toContain("📅 Entrega: domingo 20/12");
+    expect(texto).toContain("▫️ Tomate · 2,5 kg = *Gs. 37.500*");
+    expect(texto).toContain("🚚 Envío: Gs. 20.000");
+    expect(texto).toContain("💰 *Total: Gs. 57.500*");
+    expect(texto).not.toContain("Datos para transferir");
   });
 });
 
@@ -113,7 +114,21 @@ describe("resumenParaCliente con datos de transferencia", () => {
       },
       "Banco Ficticio · Cuenta 000",
     );
-    expect(texto).toContain("2,5 kg Tomate x Gs. 10.000: Gs. 25.000");
-    expect(texto).toContain("Datos para transferir:\nBanco Ficticio · Cuenta 000");
+    expect(texto).toContain("Te pasamos el detalle");
+    expect(texto).toContain("▫️ Tomate · 2,5 kg x Gs. 10.000 = *Gs. 25.000*");
+    expect(texto).toContain("🏦 *Datos para transferir*\nBanco Ficticio · Cuenta 000");
+    expect(texto).toContain("mandanos el comprobante");
+  });
+});
+
+describe("resumenParaCliente · Grupo Petra", () => {
+  it("muestra envío sin costo", () => {
+    const texto = resumenParaCliente(
+      "Vecina Prueba",
+      { numero: "PED-000010", fecha_entrega: "2026-12-21", envio: 0, total: 1000, renglones: [] },
+      null,
+      { sinCostoEnvio: true },
+    );
+    expect(texto).toContain("🚚 Envío: *sin costo* 🎁");
   });
 });

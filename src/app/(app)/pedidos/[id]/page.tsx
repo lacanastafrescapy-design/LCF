@@ -19,7 +19,8 @@ import {
 } from "@/modules/pedidos/components/AccionesPedido";
 import { obtenerAjustes } from "@/modules/ajustes/queries";
 import { EtiquetaEstado } from "@/modules/pedidos/components/TarjetaPedido";
-import { enlaceWhatsApp } from "@/modules/clientes/rules";
+import { pagaEnvio } from "@/modules/clientes/rules";
+import { EnlaceWhatsApp } from "@/components/EnlaceWhatsApp";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -49,10 +50,14 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
     (pedido.estado !== "entregado" || permisos.has("pedidos.cerrar"));
   const g = ganancia(pedido.subtotal, pedido.costo);
   const tieneCostos = pedido.renglones.some((r) => r.costo_unitario !== null);
-  const detalle = pedido.cliente.telefono
-    ? enlaceWhatsApp(
-        pedido.cliente.telefono,
-        resumenParaCliente(pedido.cliente.nombre, pedido, ajustes.datos_transferencia),
+  const telefono = pedido.cliente.telefono;
+  const opcionesMensaje = { sinCostoEnvio: !pagaEnvio(pedido.cliente.tipo) };
+  const detalle = telefono
+    ? resumenParaCliente(
+        pedido.cliente.nombre,
+        pedido,
+        ajustes.datos_transferencia,
+        opcionesMensaje,
       )
     : null;
   const proximo = siguienteEstado(pedido.estado);
@@ -73,14 +78,13 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
         <div role="status" className="space-y-3 rounded-xl bg-marca-50 p-4 text-marca-800">
           <p className="font-medium">🔒 Precios cerrados. Ahora mandale el detalle al cliente.</p>
           {detalle ? (
-            <a
-              href={detalle}
-              target="_blank"
-              rel="noopener noreferrer"
+            <EnlaceWhatsApp
+              telefono={telefono!}
+              mensaje={detalle}
               className="flex items-center justify-center rounded-lg bg-[#25D366] px-4 py-3 font-medium text-white hover:brightness-95"
             >
               Enviar detalle por WhatsApp
-            </a>
+            </EnlaceWhatsApp>
           ) : (
             <p className="text-sm">El cliente no tiene WhatsApp cargado.</p>
           )}
@@ -228,28 +232,23 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
       ) : null}
 
       {bloqueado && detalle && !cerrado ? (
-        <a
-          href={detalle}
-          target="_blank"
-          rel="noopener noreferrer"
+        <EnlaceWhatsApp
+          telefono={telefono!}
+          mensaje={detalle}
           className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-3 font-medium text-white hover:brightness-95"
         >
           Reenviar detalle por WhatsApp
-        </a>
+        </EnlaceWhatsApp>
       ) : null}
 
-      {editable && pedido.cliente.telefono ? (
-        <a
-          href={enlaceWhatsApp(
-            pedido.cliente.telefono,
-            resumenParaCliente(pedido.cliente.nombre, pedido),
-          )}
-          target="_blank"
-          rel="noopener noreferrer"
+      {editable && telefono ? (
+        <EnlaceWhatsApp
+          telefono={telefono}
+          mensaje={resumenParaCliente(pedido.cliente.nombre, pedido, null, opcionesMensaje)}
           className="flex items-center justify-center gap-2 rounded-lg px-4 py-3 font-medium text-[#128C7E] ring-1 ring-[#25D366] hover:bg-green-50"
         >
           Mandar el pedido (precios estimados) por WhatsApp
-        </a>
+        </EnlaceWhatsApp>
       ) : null}
 
       {bloqueado && permisos.has("pedidos.reabrir") ? (

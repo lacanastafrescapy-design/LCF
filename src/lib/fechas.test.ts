@@ -32,3 +32,11 @@ describe("formatearFecha", () => {
     expect(formatearFecha("2026-12-01")).toBe("01/12/2026");
   });
 });
+
+describe("formatearFechaConDia", () => {
+  it("agrega el día de la semana", async () => {
+    const { formatearFechaConDia } = await import("./fechas");
+    expect(formatearFechaConDia("2026-12-07")).toBe("lunes 07/12");
+    expect(formatearFechaConDia("2026-12-20")).toBe("domingo 20/12");
+  });
+});

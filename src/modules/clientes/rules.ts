@@ -1,11 +1,26 @@
 /** Reglas puras de clientes: sin base de datos ni red. */
 
 export const TIPOS_CLIENTE = {
-  particular: "Particular",
+  particular: "Particular / casa",
   empresa: "Empresa",
+  petra: "Grupo Petra",
   gastronomia: "Gastronomía",
   otro: "Otro",
 } as const;
+
+/** Grupos para ordenar la lista de clientes. */
+export const GRUPOS_CLIENTE = [
+  ["empresa", "Empresas"],
+  ["particular", "Particulares y casas"],
+  ["petra", "Grupo Petra"],
+  ["gastronomia", "Gastronomía"],
+  ["otro", "Otros"],
+] as const;
+
+/** El Grupo Petra no paga envío. */
+export function pagaEnvio(tipo: string): boolean {
+  return tipo !== "petra";
+}
 
 export type TipoCliente = keyof typeof TIPOS_CLIENTE;
 
@@ -62,7 +77,17 @@ export function enlaceWhatsApp(telefono: string, mensaje?: string): string {
 /** Saludo sugerido usando el primer nombre. */
 export function mensajeSaludo(nombre: string): string {
   const primero = nombre.trim().split(/\s+/)[0] ?? "";
-  return `Hola ${primero}! Te escribimos de La Canasta Fresca 🧺`;
+  return `¡Hola ${primero}! 👋 Te escribimos de *La Canasta Fresca* 🧺🥬`;
+}
+
+/**
+ * Abre WhatsApp *Business* en Android (paquete com.whatsapp.w4b). Si no está instalado,
+ * el navegador vuelve al enlace común de wa.me.
+ */
+export function enlaceWhatsAppBusinessAndroid(telefono: string, mensaje?: string): string {
+  const texto = mensaje ? `&text=${encodeURIComponent(mensaje)}` : "";
+  const respaldo = encodeURIComponent(enlaceWhatsApp(telefono, mensaje));
+  return `intent://send/?phone=${telefono}${texto}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${respaldo};end`;
 }
 
 /**

@@ -41,3 +41,13 @@ export function formatearFecha(fecha: string): string {
   const [a, m, d] = fecha.split("-");
   return `${d}/${m}/${a}`;
 }
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "2026-12-20" → "domingo 20/12". */
+export function formatearFechaConDia(fecha: string): string {
+  if (!esFechaISO(fecha)) throw new Error(`Fecha inválida: ${fecha}`);
+  const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();
+  const [, m, d] = fecha.split("-");
+  return `${DIAS_SEMANA[dia]} ${d}/${m}`;
+}
