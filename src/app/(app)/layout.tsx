@@ -36,7 +36,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
-      <div className="mx-auto grid max-w-6xl gap-4 px-4 py-4 md:grid-cols-[220px_1fr] md:gap-8 md:py-8">
+      <div className="mx-auto grid max-w-6xl gap-4 px-4 pt-4 pb-24 md:grid-cols-[200px_1fr] md:gap-8 md:py-8">
         <aside>
           <Navegacion />
         </aside>
