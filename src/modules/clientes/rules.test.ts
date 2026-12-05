@@ -54,3 +54,13 @@ describe("normalizarDocumento", () => {
     expect(normalizarDocumento("ABC123")).toBeNull();
   });
 });
+
+describe("mostrarDias", () => {
+  it("muestra los días en orden y en castellano", async () => {
+    const { mostrarDias } = await import("./rules");
+    expect(mostrarDias([])).toBe("Cualquier día");
+    expect(mostrarDias([3])).toBe("Miércoles");
+    expect(mostrarDias([3, 1])).toBe("Lunes y Miércoles");
+    expect(mostrarDias([1, 3, 5])).toBe("Lunes, Miércoles y Viernes");
+  });
+});

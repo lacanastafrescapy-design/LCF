@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { TIPOS_CLIENTE, mostrarTelefono } from "../rules";
+import { formatearGs } from "@/lib/dinero";
+import { DIAS, TIPOS_CLIENTE, mostrarTelefono } from "../rules";
 import type { EstadoFormulario } from "../actions";
 import type { Cliente } from "../queries";
 
@@ -94,6 +95,45 @@ export function FormularioCliente({ accion, clave, cliente, volver }: Props) {
         />
         {error("ubicacion_url")}
       </Campo>
+
+      <fieldset className="space-y-4 rounded-xl border border-stone-200 p-4">
+        <legend className="px-1 text-sm font-medium">Pedidos</legend>
+        <div>
+          <p className="text-sm">Días en que suele pedir (sin marcar = cualquier día)</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {DIAS.map(([n, t]) => (
+              <label
+                key={n}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-stone-300 has-[:checked]:bg-marca-50 has-[:checked]:ring-marca-600"
+              >
+                <input
+                  type="checkbox"
+                  name="dias_pedido"
+                  value={n}
+                  defaultChecked={cliente?.dias_pedido?.includes(n)}
+                  className="h-4 w-4 accent-marca-700"
+                />
+                {t}
+              </label>
+            ))}
+          </div>
+        </div>
+        <Campo etiqueta="Presupuesto fijo por entrega (empresas, opcional)" para="presupuesto_fijo">
+          <input
+            id="presupuesto_fijo"
+            name="presupuesto_fijo"
+            inputMode="numeric"
+            placeholder="200.000"
+            defaultValue={
+              cliente?.presupuesto_fijo
+                ? formatearGs(Number(cliente.presupuesto_fijo)).replace("Gs. ", "")
+                : ""
+            }
+            className={estiloCampo}
+          />
+          {error("presupuesto_fijo")}
+        </Campo>
+      </fieldset>
 
       <fieldset className="space-y-4 rounded-xl border border-stone-200 p-4">
         <legend className="px-1 text-sm font-medium">Facturación</legend>

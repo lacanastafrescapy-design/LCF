@@ -9,6 +9,25 @@ export const TIPOS_CLIENTE = {
 
 export type TipoCliente = keyof typeof TIPOS_CLIENTE;
 
+/** 1 = lunes … 7 = domingo. */
+export const DIAS = [
+  [1, "Lunes"],
+  [2, "Martes"],
+  [3, "Miércoles"],
+  [4, "Jueves"],
+  [5, "Viernes"],
+  [6, "Sábado"],
+  [7, "Domingo"],
+] as const;
+
+/** [1, 3] → "Lunes y Miércoles"; [] → "Cualquier día". */
+export function mostrarDias(dias: readonly number[]): string {
+  const nombres = DIAS.filter(([n]) => dias.includes(n)).map(([, t]) => t);
+  if (nombres.length === 0) return "Cualquier día";
+  if (nombres.length === 1) return nombres[0]!;
+  return `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+}
+
 /**
  * Normaliza un celular de Paraguay al formato que usa WhatsApp: 5959XXXXXXXX.
  * Acepta "0981 123 456", "981123456", "+595 981 123-456", "595981123456".

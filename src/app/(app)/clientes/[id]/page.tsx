@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { permisosActuales } from "@/lib/sesion";
 import { clientesConTelefono, obtenerCliente } from "@/modules/clientes/queries";
-import { TIPOS_CLIENTE, mostrarTelefono } from "@/modules/clientes/rules";
+import { formatearGs } from "@/lib/dinero";
+import { TIPOS_CLIENTE, mostrarDias, mostrarTelefono } from "@/modules/clientes/rules";
 import { desactivarCliente, reactivarCliente } from "@/modules/clientes/actions";
 import { BotonWhatsApp } from "@/modules/clientes/components/BotonWhatsApp";
 import { FormularioBaja } from "@/components/FormularioBaja";
@@ -77,6 +78,15 @@ export default async function PaginaCliente({ params, searchParams }: Props) {
             valor={cliente.telefono ? mostrarTelefono(cliente.telefono) : null}
           />
           <Dato titulo="Zona" valor={cliente.zona} />
+          <Dato titulo="Días de pedido" valor={mostrarDias(cliente.dias_pedido ?? [])} />
+          <Dato
+            titulo="Presupuesto fijo"
+            valor={
+              cliente.presupuesto_fijo
+                ? `${formatearGs(Number(cliente.presupuesto_fijo))} por entrega`
+                : null
+            }
+          />
           <Dato titulo="Dirección" valor={cliente.direccion} />
           <Dato
             titulo="Ubicación"
