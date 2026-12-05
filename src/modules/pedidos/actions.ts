@@ -95,3 +95,32 @@ export async function cambiarEstado(
   revalidatePath("/");
   redirect(`/pedidos/${id}`);
 }
+
+/** Fija los precios definitivos. Después se manda el detalle al cliente. */
+export async function cerrarPedido(id: string): Promise<EstadoFormulario> {
+  const acceso = await verificarPermiso("pedidos.cerrar");
+  if ("error" in acceso) return acceso;
+  const supabase = await clienteSupabase();
+  const { error } = await supabase.rpc("cerrar_pedido", { p_id: id });
+  if (error) return { error: mensajeBase(error.message) };
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+  redirect(`/pedidos/${id}?cerrado=1`);
+}
+
+export async function reabrirPedido(
+  id: string,
+  _: EstadoFormulario,
+  datos: FormData,
+): Promise<EstadoFormulario> {
+  const acceso = await verificarPermiso("pedidos.reabrir");
+  if ("error" in acceso) return acceso;
+  const motivo = String(datos.get("motivo") ?? "").trim();
+  if (motivo.length < 3) return { error: "Escribí el motivo (mínimo 3 letras)." };
+  const supabase = await clienteSupabase();
+  const { error } = await supabase.rpc("reabrir_pedido", { p_id: id, p_motivo: motivo });
+  if (error) return { error: mensajeBase(error.message) };
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+  redirect(`/pedidos/${id}`);
+}

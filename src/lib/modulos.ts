@@ -1,4 +1,4 @@
-/** Los 12 módulos de LCF OS. */
+/** Los módulos de LCF OS. */
 export type Modulo = {
   ruta: string;
   nombre: string;
@@ -107,6 +107,14 @@ export const MODULOS: readonly Modulo[] = [
     corto: "Reportes",
     descripcion: "Dashboard y reportes del negocio",
     etapa: 7,
+    principal: false,
+  },
+  {
+    ruta: "ajustes",
+    nombre: "Ajustes",
+    corto: "Ajustes",
+    descripcion: "Margen, redondeo, hora de corte y datos de transferencia",
+    etapa: 4,
     principal: false,
   },
 ];

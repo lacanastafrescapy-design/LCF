@@ -54,9 +54,26 @@ export function clientesParaEscribir(
     .slice(0, limite);
 }
 
-export type VentaEntregada = { fecha_entrega: string; total: number };
+export type VentaEntregada = {
+  fecha_entrega: string;
+  total: number;
+  /** Para la ganancia: venta de productos (sin envío) y costo del proveedor. */
+  subtotal?: number;
+  costo?: number;
+  costo_completo?: boolean;
+};
 
-/** Total, cantidad y ticket promedio de los pedidos entregados desde una fecha. */
+/** Ganancia en productos de los pedidos con costo completo, desde una fecha. */
+export function resumenGanancia(pedidos: readonly VentaEntregada[], desde: string) {
+  const del = pedidos.filter((p) => p.fecha_entrega >= desde);
+  const conCosto = del.filter((p) => p.costo_completo);
+  return {
+    ganancia: sumarGs(conCosto.map((p) => (p.subtotal ?? 0) - (p.costo ?? 0))),
+    sinCosto: del.length - conCosto.length,
+  };
+}
+
+/** Total, cantidad y ticket promedio de los pedidos cerrados desde una fecha. */
 export function resumenVentas(pedidos: readonly VentaEntregada[], desde: string) {
   const del = pedidos.filter((p) => p.fecha_entrega >= desde);
   const total = sumarGs(del.map((p) => p.total));

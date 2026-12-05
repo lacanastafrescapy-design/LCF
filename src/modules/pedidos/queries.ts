@@ -10,6 +10,8 @@ export type RenglonPedido = {
   cantidad: number;
   precio_unitario: number;
   subtotal: number;
+  costo_unitario: number | null;
+  costo_subtotal: number | null;
   orden: number;
 };
 
@@ -20,6 +22,7 @@ export type PedidoLista = {
   fecha_entrega: string;
   estado: EstadoPedido;
   total: number;
+  cerrado_en: string | null;
   cliente: { id: string; nombre: string; zona: string | null; telefono: string | null };
 };
 
@@ -28,12 +31,15 @@ export type Pedido = PedidoLista & {
   subtotal: number;
   notas: string | null;
   motivo_anulacion: string | null;
+  motivo_reapertura: string | null;
+  costo: number;
+  costo_completo: boolean;
   creado_en: string;
   renglones: RenglonPedido[];
 };
 
 const COLUMNAS_LISTA =
-  "id, numero, fecha, fecha_entrega, estado, total, cliente:clientes!cliente_id(id, nombre, zona, telefono)";
+  "id, numero, fecha, fecha_entrega, estado, total, cerrado_en, cliente:clientes!cliente_id(id, nombre, zona, telefono)";
 
 function aNumeros<T extends Record<string, unknown>>(fila: T, campos: (keyof T)[]): T {
   const copia = { ...fila };
@@ -71,8 +77,10 @@ export async function obtenerPedido(id: string): Promise<Pedido | null> {
   const { data, error } = await supabase
     .from("pedidos")
     .select(
-      `${COLUMNAS_LISTA}, envio, subtotal, notas, motivo_anulacion, creado_en,
-       renglones:pedido_renglones(id, producto_id, descripcion, unidad, cantidad, precio_unitario, subtotal, orden, activo)`,
+      `${COLUMNAS_LISTA}, envio, subtotal, notas, motivo_anulacion, motivo_reapertura, costo,
+       costo_completo, creado_en,
+       renglones:pedido_renglones(id, producto_id, descripcion, unidad, cantidad, precio_unitario,
+         subtotal, costo_unitario, costo_subtotal, orden, activo)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -82,11 +90,19 @@ export async function obtenerPedido(id: string): Promise<Pedido | null> {
     renglones: (RenglonPedido & { activo: boolean })[];
   };
   return {
-    ...aNumeros(p, ["total", "envio", "subtotal"]),
+    ...aNumeros(p, ["total", "envio", "subtotal", "costo"]),
     renglones: p.renglones
       .filter((r) => r.activo)
       .sort((a, b) => a.orden - b.orden)
-      .map((r) => aNumeros(r, ["cantidad", "precio_unitario", "subtotal"])),
+      .map((r) =>
+        aNumeros(r, [
+          "cantidad",
+          "precio_unitario",
+          "subtotal",
+          "costo_unitario",
+          "costo_subtotal",
+        ]),
+      ),
   };
 }
 

@@ -16,7 +16,9 @@ export default async function PaginaEditarPedido({ params }: { params: Promise<{
     opcionesFormulario(),
   ]);
   if (!pedido) notFound();
-  if (pedido.estado !== "tomado" && pedido.estado !== "confirmado") redirect(`/pedidos/${id}`);
+  if (pedido.estado === "anulado" || pedido.cerrado_en) redirect(`/pedidos/${id}`);
+  if (pedido.estado === "entregado" && !(await permisosActuales()).has("pedidos.cerrar"))
+    redirect(`/pedidos/${id}`);
   const hoy = hoyEnParaguay();
   return (
     <div className="mx-auto max-w-2xl space-y-5">

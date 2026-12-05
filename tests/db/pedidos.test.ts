@@ -147,7 +147,7 @@ describe("modificar y cambiar de estado", () => {
     expect(r.map((x) => x.activo).sort()).toEqual([false, true]);
   });
 
-  it("sigue el flujo tomado → confirmado → entregado y luego no se modifica", async () => {
+  it("sigue el flujo tomado → confirmado → entregado y se puede corregir hasta cerrar", async () => {
     const id = await crearPedido(ventas, basico());
     await rpc(ventas, (tx) => tx`select public.cambiar_estado_pedido(${id}, 'confirmado')`);
     await expect(
@@ -156,9 +156,15 @@ describe("modificar y cambiar de estado", () => {
     await rpc(reparto, (tx) => tx`select public.cambiar_estado_pedido(${id}, 'entregado')`);
     const [p] = await sql`select estado, entregado_por from pedidos where id = ${id}`;
     expect(p).toMatchObject({ estado: "entregado", entregado_por: reparto });
+    // Entregado todavía se corrige (precios reales), pero solo quien puede cerrar; cerrado ya no.
     await expect(
       rpc(ventas, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(basico())})`),
-    ).rejects.toThrow(/ya no se puede modificar/);
+    ).rejects.toThrow(/permiso/);
+    await rpc(duenio, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(basico())})`);
+    await rpc(duenio, (tx) => tx`select public.cerrar_pedido(${id})`);
+    await expect(
+      rpc(ventas, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(basico())})`),
+    ).rejects.toThrow(/cerrado/);
     await expect(
       rpc(duenio, (tx) => tx`select public.cambiar_estado_pedido(${id}, 'tomado')`),
     ).rejects.toThrow(/No se puede pasar/);
@@ -210,5 +216,102 @@ describe("actividad de clientes", () => {
     await expect(
       comoUsuario(sql, null, (tx) => tx`select * from actividad_clientes`),
     ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("costos del proveedor, cierre y ajustes", () => {
+  it("guarda el costo unitario, calcula costo del pedido y si está completo", async () => {
+    const id = await crearPedido(ventas, basico());
+    const [p0] = await sql`select costo, costo_completo from pedidos where id = ${id}`;
+    expect(p0).toMatchObject({ costo: "0", costo_completo: false });
+    const rs = await sql<
+      { id: string; producto_id: string }[]
+    >`select id, producto_id from pedido_renglones where pedido_id = ${id} and activo order by orden`;
+    const datos = (costoLechuga: number | null) => ({
+      ...basico(),
+      renglones: [
+        {
+          id: rs[0]!.id,
+          producto_id: tomate,
+          cantidad: 2.5,
+          precio_unitario: 16000,
+          costo_unitario: 12000,
+        },
+        {
+          id: rs[1]!.id,
+          producto_id: lechuga,
+          cantidad: 3,
+          precio_unitario: 5000,
+          costo_unitario: costoLechuga,
+        },
+      ],
+    });
+    await rpc(duenio, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(datos(null))})`);
+    const [p1] =
+      await sql`select subtotal, costo, costo_completo, total from pedidos where id = ${id}`;
+    expect(p1).toMatchObject({
+      subtotal: "55000",
+      costo: "30000",
+      costo_completo: false,
+      total: "75000",
+    });
+    await rpc(duenio, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(datos(3333))})`);
+    const [p2] = await sql`select costo, costo_completo from pedidos where id = ${id}`;
+    // 3 × 3.333 = 9.999 → costo 39.999
+    expect(p2).toMatchObject({ costo: "39999", costo_completo: true });
+    // Si el renglón no trae costo, conserva el que tenía.
+    await rpc(duenio, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(basico())})`);
+  });
+
+  it("cerrar bloquea, es idempotente y reabrir exige permiso y motivo", async () => {
+    const id = await crearPedido(ventas, basico());
+    await expect(rpc(ventas, (tx) => tx`select public.cerrar_pedido(${id})`)).rejects.toThrow(
+      /permiso/,
+    );
+    await rpc(duenio, (tx) => tx`select public.cerrar_pedido(${id})`);
+    await rpc(duenio, (tx) => tx`select public.cerrar_pedido(${id})`);
+    const [p] = await sql`select cerrado_en, cerrado_por from pedidos where id = ${id}`;
+    expect(p!.cerrado_en).not.toBeNull();
+    expect(p!.cerrado_por).toBe(duenio);
+    await expect(
+      rpc(ventas, (tx) => tx`select public.reabrir_pedido(${id}, 'Juanca corrigió')`),
+    ).rejects.toThrow(/permiso/);
+    await expect(rpc(duenio, (tx) => tx`select public.reabrir_pedido(${id}, '')`)).rejects.toThrow(
+      /motivo/,
+    );
+    await rpc(duenio, (tx) => tx`select public.reabrir_pedido(${id}, 'Juanca corrigió')`);
+    const [q] =
+      await sql`select cerrado_en, motivo_reapertura, reabierto_por from pedidos where id = ${id}`;
+    expect(q).toMatchObject({
+      cerrado_en: null,
+      motivo_reapertura: "Juanca corrigió",
+      reabierto_por: duenio,
+    });
+    await rpc(ventas, (tx) => tx`select public.actualizar_pedido(${id}, ${tx.json(basico())})`);
+  });
+
+  it("anular un pedido cerrado lo saca del cierre; uno anulado no se cierra", async () => {
+    const id = await crearPedido(ventas, basico());
+    await rpc(duenio, (tx) => tx`select public.cerrar_pedido(${id})`);
+    await rpc(duenio, (tx) => tx`select public.cambiar_estado_pedido(${id}, 'anulado', 'Canceló')`);
+    const [p] = await sql`select estado, cerrado_en from pedidos where id = ${id}`;
+    expect(p).toMatchObject({ estado: "anulado", cerrado_en: null });
+    await expect(rpc(duenio, (tx) => tx`select public.cerrar_pedido(${id})`)).rejects.toThrow(
+      /anulado/,
+    );
+  });
+
+  it("ajustes: todos leen, solo dueño o socio cambian, y no se borran", async () => {
+    const leer = (u: string) =>
+      rpc(u, (tx) => tx`select margen_porcentaje, redondeo from public.ajustes`);
+    expect(await leer(ventas)).toHaveLength(1);
+    await rpc(ventas, (tx) => tx`update public.ajustes set margen_porcentaje = 99`);
+    const [a] = await sql`select margen_porcentaje from ajustes`;
+    expect(a!.margen_porcentaje).toBe("0.00");
+    await rpc(duenio, (tx) => tx`update public.ajustes set margen_porcentaje = 25, redondeo = 500`);
+    const [b] = await sql`select margen_porcentaje, redondeo from ajustes`;
+    expect(b).toMatchObject({ margen_porcentaje: "25.00", redondeo: 500 });
+    await expect(rpc(duenio, (tx) => tx`update public.ajustes set redondeo = 7`)).rejects.toThrow();
+    await expect(sql`delete from ajustes`).rejects.toThrow();
   });
 });

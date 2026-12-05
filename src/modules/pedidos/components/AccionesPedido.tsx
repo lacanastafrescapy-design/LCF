@@ -66,3 +66,48 @@ export function AnularPedido({ accion }: { accion: Accion }) {
     </form>
   );
 }
+
+/** Reabrir un pedido cerrado: pide el motivo. */
+export function ReabrirPedido({ accion }: { accion: Accion }) {
+  const [abierto, setAbierto] = useState(false);
+  const [estado, enviar, enviando] = useActionState(accion, {});
+  if (!abierto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="text-sm font-medium text-stone-600 hover:underline"
+      >
+        Reabrir para corregir
+      </button>
+    );
+  }
+  return (
+    <form action={enviar} className="space-y-3 rounded-xl bg-amber-50 p-4">
+      <label htmlFor="motivo-reabrir" className="block text-sm font-medium text-amber-900">
+        ¿Por qué se reabre? Queda registrado quién lo hizo y cuándo.
+      </label>
+      <input
+        id="motivo-reabrir"
+        name="motivo"
+        required
+        minLength={3}
+        placeholder="Ej.: Juanca corrigió el precio del tomate"
+        className="block w-full rounded-lg border border-amber-200 bg-white px-3 py-3 text-base"
+      />
+      {estado.error ? <p className="text-sm text-red-800">{estado.error}</p> : null}
+      <div className="flex gap-3">
+        <button
+          type="submit"
+          disabled={enviando}
+          className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+        >
+          {enviando ? "Reabriendo…" : "Reabrir"}
+        </button>
+        <button type="button" onClick={() => setAbierto(false)} className="px-3 py-2 text-sm">
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

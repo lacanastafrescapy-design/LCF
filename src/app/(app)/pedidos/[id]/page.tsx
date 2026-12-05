@@ -5,15 +5,25 @@ import { formatearGs } from "@/lib/dinero";
 import { formatearFecha } from "@/lib/fechas";
 import { permisosActuales } from "@/lib/sesion";
 import { obtenerPedido } from "@/modules/pedidos/queries";
-import { mostrarCantidad, resumenParaCliente, siguienteEstado } from "@/modules/pedidos/rules";
-import { cambiarEstado } from "@/modules/pedidos/actions";
-import { AnularPedido, BotonEstado } from "@/modules/pedidos/components/AccionesPedido";
+import {
+  ganancia,
+  mostrarCantidad,
+  resumenParaCliente,
+  siguienteEstado,
+} from "@/modules/pedidos/rules";
+import { cambiarEstado, cerrarPedido, reabrirPedido } from "@/modules/pedidos/actions";
+import {
+  AnularPedido,
+  BotonEstado,
+  ReabrirPedido,
+} from "@/modules/pedidos/components/AccionesPedido";
+import { obtenerAjustes } from "@/modules/ajustes/queries";
 import { EtiquetaEstado } from "@/modules/pedidos/components/TarjetaPedido";
 import { enlaceWhatsApp } from "@/modules/clientes/rules";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ nuevo?: string; guardado?: string }>;
+  searchParams: Promise<{ nuevo?: string; guardado?: string; cerrado?: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -23,10 +33,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PaginaPedido({ params, searchParams }: Props) {
   const { id } = await params;
-  const { nuevo, guardado } = await searchParams;
-  const [pedido, permisos] = await Promise.all([obtenerPedido(id), permisosActuales()]);
+  const { nuevo, guardado, cerrado } = await searchParams;
+  const [pedido, permisos, ajustes] = await Promise.all([
+    obtenerPedido(id),
+    permisosActuales(),
+    obtenerAjustes(),
+  ]);
   if (!pedido) notFound();
-  const abierto = pedido.estado === "tomado" || pedido.estado === "confirmado";
+  const anulado = pedido.estado === "anulado";
+  const bloqueado = pedido.cerrado_en !== null;
+  const editable = !anulado && !bloqueado;
+  // Lo entregado solo lo corrige quien puede cerrar (cambia lo que debe el cliente).
+  const puedeCorregir =
+    permisos.has("pedidos.editar") &&
+    (pedido.estado !== "entregado" || permisos.has("pedidos.cerrar"));
+  const g = ganancia(pedido.subtotal, pedido.costo);
+  const tieneCostos = pedido.renglones.some((r) => r.costo_unitario !== null);
+  const detalle = pedido.cliente.telefono
+    ? enlaceWhatsApp(
+        pedido.cliente.telefono,
+        resumenParaCliente(pedido.cliente.nombre, pedido, ajustes.datos_transferencia),
+      )
+    : null;
   const proximo = siguienteEstado(pedido.estado);
   const puedeAvanzar =
     proximo === "confirmado"
@@ -40,6 +68,33 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
       <Link href="/pedidos" className="text-sm text-stone-500 hover:underline">
         ← Pedidos
       </Link>
+
+      {cerrado && bloqueado ? (
+        <div role="status" className="space-y-3 rounded-xl bg-marca-50 p-4 text-marca-800">
+          <p className="font-medium">🔒 Precios cerrados. Ahora mandale el detalle al cliente.</p>
+          {detalle ? (
+            <a
+              href={detalle}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center rounded-lg bg-[#25D366] px-4 py-3 font-medium text-white hover:brightness-95"
+            >
+              Enviar detalle por WhatsApp
+            </a>
+          ) : (
+            <p className="text-sm">El cliente no tiene WhatsApp cargado.</p>
+          )}
+          {!ajustes.datos_transferencia ? (
+            <p className="text-sm">
+              Tip: cargá tus datos de transferencia en{" "}
+              <Link href="/ajustes" className="underline">
+                Ajustes
+              </Link>{" "}
+              para que vayan en el detalle.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {nuevo || guardado ? (
         <p role="status" className="rounded-lg bg-marca-50 px-3 py-2 text-sm text-marca-800">
@@ -61,7 +116,16 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
               {pedido.cliente.zona ? ` · ${pedido.cliente.zona}` : ""}
             </p>
           </div>
-          <EtiquetaEstado estado={pedido.estado} />
+          <span className="flex flex-col items-end gap-1">
+            <EtiquetaEstado estado={pedido.estado} />
+            {bloqueado ? (
+              <span className="rounded-full bg-stone-800 px-2 py-0.5 text-xs font-medium text-white">
+                🔒 Precios cerrados
+              </span>
+            ) : !anulado ? (
+              <span className="text-xs text-stone-500">Precios estimados</span>
+            ) : null}
+          </span>
         </div>
 
         <ul className="mt-5 divide-y divide-stone-100 text-sm">
@@ -71,6 +135,7 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
                 {mostrarCantidad(r.cantidad)} {r.unidad} · {r.descripcion}
                 <span className="block text-stone-500 tabular-nums">
                   x {formatearGs(r.precio_unitario)}
+                  {r.costo_unitario !== null ? ` · costo ${formatearGs(r.costo_unitario)}` : ""}
                 </span>
               </span>
               <span className="tabular-nums">{formatearGs(r.subtotal)}</span>
@@ -88,6 +153,31 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
           </li>
         </ul>
 
+        {tieneCostos ? (
+          <div className="mt-4 space-y-1 rounded-lg bg-stone-50 p-3 text-sm tabular-nums">
+            <p className="flex justify-between">
+              <span>Costo Juanca</span>
+              <span>{formatearGs(pedido.costo)}</span>
+            </p>
+            <p className="flex justify-between font-medium">
+              <span>Ganancia en productos</span>
+              <span className={g.monto < 0 ? "text-red-700" : "text-marca-800"}>
+                {formatearGs(g.monto)}
+                {g.porcentaje !== null ? ` (${String(g.porcentaje).replace(".", ",")} %)` : ""}
+              </span>
+            </p>
+            {!pedido.costo_completo ? (
+              <p className="text-amber-800">Faltan costos de algunos productos.</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {pedido.motivo_reapertura && !bloqueado ? (
+          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm">
+            Reabierto. Motivo: {pedido.motivo_reapertura}
+          </p>
+        ) : null}
+
         {pedido.notas ? (
           <p className="mt-4 rounded-lg bg-stone-50 p-3 text-sm">📝 {pedido.notas}</p>
         ) : null}
@@ -98,32 +188,57 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
         ) : null}
       </div>
 
-      {abierto ? (
+      {!anulado && proximo && puedeAvanzar ? (
         <div className="flex flex-col gap-3 sm:flex-row">
-          {proximo && puedeAvanzar ? (
-            <BotonEstado
-              accion={cambiarEstado.bind(null, id, proximo)}
-              texto={proximo === "confirmado" ? "Confirmar pedido" : "Marcar entregado"}
-            />
-          ) : null}
+          <BotonEstado
+            accion={cambiarEstado.bind(null, id, proximo)}
+            texto={proximo === "confirmado" ? "Confirmar pedido" : "Marcar entregado"}
+          />
           {pedido.estado === "tomado" && permisos.has("pedidos.entregar") ? (
             <BotonEstado
               accion={cambiarEstado.bind(null, id, "entregado")}
               texto="Marcar entregado"
             />
           ) : null}
-          {permisos.has("pedidos.editar") ? (
-            <Link
-              href={`/pedidos/${id}/editar`}
-              className="rounded-lg px-4 py-3 text-center font-medium text-marca-700 ring-1 ring-marca-600 hover:bg-marca-50"
-            >
-              Modificar
-            </Link>
-          ) : null}
         </div>
       ) : null}
 
-      {pedido.cliente.telefono && pedido.estado !== "anulado" ? (
+      {editable && puedeCorregir ? (
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Link
+            href={`/pedidos/${id}/costos`}
+            className="flex-1 rounded-lg px-4 py-3 text-center font-medium text-marca-700 ring-1 ring-marca-600 hover:bg-marca-50"
+          >
+            Costos de Juanca y precios
+          </Link>
+          <Link
+            href={`/pedidos/${id}/editar`}
+            className="flex-1 rounded-lg px-4 py-3 text-center font-medium text-marca-700 ring-1 ring-marca-600 hover:bg-marca-50"
+          >
+            Modificar productos
+          </Link>
+        </div>
+      ) : null}
+
+      {editable && permisos.has("pedidos.cerrar") ? (
+        <BotonEstado
+          accion={cerrarPedido.bind(null, id)}
+          texto="🔒 Cerrar precios y enviar detalle"
+        />
+      ) : null}
+
+      {bloqueado && detalle && !cerrado ? (
+        <a
+          href={detalle}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-3 font-medium text-white hover:brightness-95"
+        >
+          Reenviar detalle por WhatsApp
+        </a>
+      ) : null}
+
+      {editable && pedido.cliente.telefono ? (
         <a
           href={enlaceWhatsApp(
             pedido.cliente.telefono,
@@ -131,10 +246,14 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
           )}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-3 font-medium text-white hover:brightness-95"
+          className="flex items-center justify-center gap-2 rounded-lg px-4 py-3 font-medium text-[#128C7E] ring-1 ring-[#25D366] hover:bg-green-50"
         >
-          Mandar el pedido por WhatsApp
+          Mandar el pedido (precios estimados) por WhatsApp
         </a>
+      ) : null}
+
+      {bloqueado && permisos.has("pedidos.reabrir") ? (
+        <ReabrirPedido accion={reabrirPedido.bind(null, id)} />
       ) : null}
 
       {pedido.estado !== "anulado" && permisos.has("pedidos.anular") ? (

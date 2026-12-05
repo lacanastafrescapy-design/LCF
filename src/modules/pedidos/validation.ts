@@ -17,6 +17,13 @@ const renglon = z.object({
     .number({ message: "Revisá los precios." })
     .int({ message: "Los precios van sin decimales." })
     .min(0, { message: "Los precios no pueden ser negativos." }),
+  /** Costo unitario del proveedor. Si no viene, el renglón conserva el que tenía. */
+  costo_unitario: z
+    .number({ message: "Revisá los costos." })
+    .int({ message: "Los costos van sin decimales." })
+    .min(0, { message: "Los costos no pueden ser negativos." })
+    .nullable()
+    .optional(),
 });
 
 /** Lo que manda el formulario de pedido (como JSON). */
