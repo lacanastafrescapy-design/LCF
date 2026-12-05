@@ -28,12 +28,21 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
             </span>
           </Link>
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-right leading-tight sm:block">
-              {usuario.nombre}
-              <span className="block text-xs text-marca-100">
-                {NOMBRE_ROL[usuario.rol] ?? usuario.rol}
+            <Link
+              href="/cuenta"
+              aria-label="Mi cuenta"
+              className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-marca-700"
+            >
+              <span aria-hidden className="text-lg sm:hidden">
+                👤
               </span>
-            </span>
+              <span className="hidden text-right leading-tight sm:block">
+                {usuario.nombre}
+                <span className="block text-xs text-marca-100">
+                  {NOMBRE_ROL[usuario.rol] ?? usuario.rol}
+                </span>
+              </span>
+            </Link>
             <form action={cerrarSesion}>
               <button
                 type="submit"
