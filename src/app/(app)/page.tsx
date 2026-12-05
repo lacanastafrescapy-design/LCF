@@ -1,19 +1,18 @@
 import Link from "next/link";
-import { MODULOS } from "@/lib/modulos";
+import { MODULOS_PRINCIPALES } from "@/lib/modulos";
 import { FECHA_INICIO_OPERACIONES, formatearFecha } from "@/lib/fechas";
 
 export default function Inicio() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Centro de operaciones</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Inicio</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Operaciones desde el {formatearFecha(FECHA_INICIO_OPERACIONES)}. Los módulos se habilitan
-          por etapas.
+          Operaciones desde el {formatearFecha(FECHA_INICIO_OPERACIONES)}.
         </p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {MODULOS.map((m) => (
+      <ul className="grid gap-3 sm:grid-cols-3">
+        {MODULOS_PRINCIPALES.map((m) => (
           <li key={m.ruta}>
             <Link
               href={`/${m.ruta}`}
@@ -21,13 +20,11 @@ export default function Inicio() {
             >
               <span className="font-medium">{m.nombre}</span>
               <span className="mt-1 block text-sm text-stone-600">{m.descripcion}</span>
-              <span className="mt-3 inline-block rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600">
-                Etapa {m.etapa}
-              </span>
             </Link>
           </li>
         ))}
       </ul>
+      <p className="text-sm text-stone-500">El resto de los módulos está en “Más”, en el menú.</p>
     </div>
   );
 }
