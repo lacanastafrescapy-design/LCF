@@ -2,6 +2,8 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { configSupabase } from "@/lib/env";
 import { FormularioLogin } from "./FormularioLogin";
+import { BotonHuella } from "./BotonHuella";
+import { destinoSeguro } from "@/lib/rutas";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
@@ -40,6 +42,11 @@ export default async function PaginaLogin({ searchParams }: Props) {
         ) : null}
         {configurado ? (
           <>
+            <BotonHuella destino={destinoSeguro(volver)} />
+            <div className="my-4 flex items-center gap-3 text-xs text-stone-400">
+              <span className="h-px flex-1 bg-stone-200" />o con tu contraseña
+              <span className="h-px flex-1 bg-stone-200" />
+            </div>
             <FormularioLogin volver={volver} />
             <p className="mt-4 text-center text-sm">
               <Link href="/login/recuperar" className="text-marca-700 underline">
