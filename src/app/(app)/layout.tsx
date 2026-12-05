@@ -1,3 +1,5 @@
+import Image from "next/image";
+import Link from "next/link";
 import { Navegacion } from "@/components/Navegacion";
 import { exigirUsuario } from "@/lib/sesion";
 import { cerrarSesion } from "@/app/login/acciones";
@@ -14,9 +16,16 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   const usuario = await exigirUsuario();
   return (
     <>
-      <header className="bg-marca-700 text-white">
+      <header className="bg-marca-800 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <span className="text-lg font-semibold tracking-tight">LCF OS</span>
+          <Link href="/" className="flex items-center gap-2">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white">
+              <Image src="/marca/canasta.png" alt="" width={32} height={27} priority />
+            </span>
+            <span className="text-lg leading-tight font-semibold tracking-tight">
+              La Canasta Fresca
+            </span>
+          </Link>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-right leading-tight sm:block">
               {usuario.nombre}
@@ -27,7 +36,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
             <form action={cerrarSesion}>
               <button
                 type="submit"
-                className="rounded-lg bg-marca-800 px-3 py-2 text-xs font-medium hover:bg-marca-600"
+                className="rounded-lg bg-marca-700 px-3 py-2 text-xs font-medium hover:bg-marca-600"
               >
                 Salir
               </button>

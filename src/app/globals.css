@@ -1,11 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-marca-50: #f0faf3;
-  --color-marca-100: #dcf3e3;
-  --color-marca-600: #23874a;
-  --color-marca-700: #1c6c3c;
-  --color-marca-800: #195632;
+  /* Colores del logo de La Canasta Fresca */
+  --color-marca-50: #f2f7ef;
+  --color-marca-100: #dfeed9;
+  --color-marca-600: #2f6b2c;
+  --color-marca-700: #1f5223;
+  --color-marca-800: #153d1b;
+  --color-naranja-600: #d9411f;
+  --color-canasta-500: #cc8d36;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import { configSupabase } from "@/lib/env";
 import { FormularioLogin } from "./FormularioLogin";
@@ -12,8 +13,19 @@ export default async function PaginaLogin({ searchParams }: Props) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-marca-50 px-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
-        <h1 className="text-xl font-semibold text-marca-800">LCF OS</h1>
-        <p className="mb-6 text-sm text-stone-600">Centro de operaciones de La Canasta Fresca</p>
+        <h1 className="mb-6">
+          <Image
+            src="/marca/logo.png"
+            alt="La Canasta Fresca"
+            width={639}
+            height={626}
+            priority
+            className="mx-auto h-auto w-48"
+          />
+          <span className="mt-2 block text-center text-sm text-stone-600">
+            Centro de operaciones
+          </span>
+        </h1>
         {motivo === "sin-acceso" ? (
           <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             Tu cuenta no tiene acceso habilitado. Pedile acceso al dueño.
