@@ -15,6 +15,8 @@ export type Cliente = {
   zona: string | null;
   ubicacion_url: string | null;
   notas: string | null;
+  dias_pedido: number[];
+  presupuesto_fijo: number | null;
   activo: boolean;
   motivo_baja: string | null;
   dado_de_baja_en: string | null;
@@ -22,7 +24,7 @@ export type Cliente = {
 };
 
 const COLUMNAS =
-  "id, numero, nombre, tipo, telefono, documento, razon_social, requiere_factura, direccion, zona, ubicacion_url, notas, activo, motivo_baja, dado_de_baja_en, creado_en";
+  "id, numero, nombre, tipo, telefono, documento, razon_social, requiere_factura, direccion, zona, ubicacion_url, notas, dias_pedido, presupuesto_fijo, activo, motivo_baja, dado_de_baja_en, creado_en";
 
 /** Lista de clientes, con búsqueda por nombre, número, teléfono, documento o zona. */
 export async function listarClientes(opciones: { buscar?: string; inactivos?: boolean } = {}) {

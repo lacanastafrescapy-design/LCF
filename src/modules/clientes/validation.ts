@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { interpretarGs } from "@/lib/dinero";
 import { TIPOS_CLIENTE, normalizarDocumento, normalizarTelefono } from "./rules";
 
 const textoOpcional = (max: number, mensaje: string) =>
@@ -68,6 +69,22 @@ export const esquemaCliente = z
         return v;
       }),
     notas: textoOpcional(1000, "Las notas son demasiado largas."),
+    dias_pedido: z.array(z.number().int().min(1).max(7)).transform((d) => [...new Set(d)].sort()),
+    presupuesto_fijo: z
+      .string()
+      .trim()
+      .transform((v, ctx) => {
+        if (v === "") return null;
+        const monto = interpretarGs(v);
+        if (monto === null || monto <= 0) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Escribí el presupuesto en guaraníes. Ej.: 200.000",
+          });
+          return z.NEVER;
+        }
+        return monto;
+      }),
   })
   .refine((d) => !d.requiere_factura || d.documento, {
     message: "Para facturarle necesitás su RUC o CI.",
@@ -94,5 +111,7 @@ export function leerFormularioCliente(datos: FormData) {
     zona: texto("zona"),
     ubicacion_url: texto("ubicacion_url"),
     notas: texto("notas"),
+    dias_pedido: datos.getAll("dias_pedido").map((d) => Number(d)),
+    presupuesto_fijo: texto("presupuesto_fijo"),
   };
 }

@@ -209,3 +209,32 @@ describe("edición y baja", () => {
     expect(filas[1]).toMatchObject({ usuario_id: socio, cambios: { notas: "Prefiere la mañana" } });
   });
 });
+
+describe("días de pedido y presupuesto fijo", () => {
+  it("se guardan al crear y se pueden editar", async () => {
+    const id = await crear(duenio, randomUUID(), {
+      telefono: "595981000111",
+      dias_pedido: [3, 1],
+      presupuesto_fijo: 200000,
+    });
+    const [c] = await sql`select dias_pedido, presupuesto_fijo from clientes where id = ${id}`;
+    expect(c).toMatchObject({ dias_pedido: [1, 3], presupuesto_fijo: "200000" });
+    await comoUsuario(
+      sql,
+      duenio,
+      (tx) =>
+        tx`update public.clientes set dias_pedido = '{5}', presupuesto_fijo = null where id = ${id}`,
+    );
+    const [d] = await sql`select dias_pedido, presupuesto_fijo from clientes where id = ${id}`;
+    expect(d).toMatchObject({ dias_pedido: [5], presupuesto_fijo: null });
+  });
+
+  it("rechaza días inválidos y presupuesto cero", async () => {
+    await expect(
+      crear(duenio, randomUUID(), { telefono: "595981000112", dias_pedido: [8] }),
+    ).rejects.toThrow();
+    await expect(
+      crear(duenio, randomUUID(), { telefono: "595981000113", presupuesto_fijo: 0 }),
+    ).rejects.toThrow();
+  });
+});
