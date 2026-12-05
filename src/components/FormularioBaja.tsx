@@ -1,12 +1,17 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { EstadoFormulario } from "../actions";
+type EstadoFormulario = { error?: string };
 
+/** Desactivar con motivo (nada se borra). `que` es lo que se desactiva: "cliente", "producto". */
 export function FormularioBaja({
   accion,
+  que,
+  ejemplo,
 }: {
   accion: (estado: EstadoFormulario, datos: FormData) => Promise<EstadoFormulario>;
+  que: string;
+  ejemplo: string;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [estado, enviar, enviando] = useActionState(accion, {});
@@ -17,7 +22,7 @@ export function FormularioBaja({
         onClick={() => setAbierto(true)}
         className="text-sm font-medium text-red-700 hover:underline"
       >
-        Desactivar cliente
+        Desactivar {que}
       </button>
     );
   }
@@ -31,7 +36,7 @@ export function FormularioBaja({
         name="motivo"
         required
         minLength={3}
-        placeholder="Ej.: se mudó, cerró el local"
+        placeholder={ejemplo}
         className="block w-full rounded-lg border border-red-200 bg-white px-3 py-3 text-base"
       />
       {estado.error ? <p className="text-sm text-red-800">{estado.error}</p> : null}

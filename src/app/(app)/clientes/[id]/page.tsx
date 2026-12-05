@@ -6,7 +6,7 @@ import { clientesConTelefono, obtenerCliente } from "@/modules/clientes/queries"
 import { TIPOS_CLIENTE, mostrarTelefono } from "@/modules/clientes/rules";
 import { desactivarCliente, reactivarCliente } from "@/modules/clientes/actions";
 import { BotonWhatsApp } from "@/modules/clientes/components/BotonWhatsApp";
-import { FormularioBaja } from "@/modules/clientes/components/FormularioBaja";
+import { FormularioBaja } from "@/components/FormularioBaja";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -109,7 +109,11 @@ export default async function PaginaCliente({ params, searchParams }: Props) {
 
       {cliente.activo ? (
         permisos.has("clientes.desactivar") ? (
-          <FormularioBaja accion={desactivarCliente.bind(null, id)} />
+          <FormularioBaja
+            accion={desactivarCliente.bind(null, id)}
+            que="cliente"
+            ejemplo="Ej.: se mudó, cerró el local"
+          />
         ) : null
       ) : (
         <div className="rounded-xl bg-stone-100 p-4 text-sm">
