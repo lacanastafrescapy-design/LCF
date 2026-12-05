@@ -1,30 +1,158 @@
 import Link from "next/link";
-import { MODULOS_PRINCIPALES } from "@/lib/modulos";
-import { FECHA_INICIO_OPERACIONES, formatearFecha } from "@/lib/fechas";
+import { formatearGs } from "@/lib/dinero";
+import { formatearFecha, hoyEnParaguay } from "@/lib/fechas";
+import { exigirUsuario, permisosActuales } from "@/lib/sesion";
+import { datosInicio } from "@/modules/inicio/queries";
+import {
+  DIAS_SIN_PEDIDO,
+  clientesParaEscribir,
+  inicioMes,
+  inicioSemana,
+  masVendidos,
+  resumenVentas,
+  sumarDias,
+} from "@/modules/inicio/rules";
+import { BotonWhatsApp } from "@/modules/clientes/components/BotonWhatsApp";
 
-export default function Inicio() {
+export default async function Inicio() {
+  const hoy = hoyEnParaguay();
+  const manana = sumarDias(hoy, 1);
+  const desdeMes = inicioMes(hoy);
+  const desdeSemana = inicioSemana(hoy);
+  const desdeVentas = desdeSemana < desdeMes ? desdeSemana : desdeMes;
+  const [usuario, permisos, datos] = await Promise.all([
+    exigirUsuario(),
+    permisosActuales(),
+    datosInicio(hoy, desdeVentas, desdeMes, manana),
+  ]);
+
+  const paraHoy = datos.pendientes.filter((p) => p.fecha_entrega <= hoy);
+  const paraManana = datos.pendientes.filter((p) => p.fecha_entrega === manana);
+  const ventasHoy = resumenVentas(datos.entregados, hoy);
+  const ventasSemana = resumenVentas(datos.entregados, desdeSemana);
+  const ventasMes = resumenVentas(datos.entregados, desdeMes);
+  const escribir = clientesParaEscribir(datos.actividad, hoy);
+  const top = masVendidos(datos.renglones);
+  const primerNombre = usuario.nombre.split(" ")[0];
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Inicio</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Operaciones desde el {formatearFecha(FECHA_INICIO_OPERACIONES)}.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Hola, {primerNombre}</h1>
+          <p className="text-sm text-stone-600">Hoy es {formatearFecha(hoy)}.</p>
+        </div>
+        {permisos.has("pedidos.crear") ? (
+          <Link
+            href="/pedidos/nuevo"
+            className="rounded-lg bg-marca-700 px-4 py-3 font-medium text-white hover:bg-marca-800"
+          >
+            + Nuevo pedido
+          </Link>
+        ) : null}
       </div>
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {MODULOS_PRINCIPALES.map((m) => (
-          <li key={m.ruta}>
-            <Link
-              href={`/${m.ruta}`}
-              className="block h-full rounded-xl bg-white p-4 shadow-sm ring-1 ring-stone-200 transition hover:ring-marca-600"
-            >
-              <span className="font-medium">{m.nombre}</span>
-              <span className="mt-1 block text-sm text-stone-600">{m.descripcion}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="text-sm text-stone-500">El resto de los módulos está en “Más”, en el menú.</p>
+
+      {/* Lo de hoy */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/pedidos"
+          className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-stone-200 hover:ring-marca-600"
+        >
+          <p className="text-sm text-stone-500">Para entregar hoy</p>
+          <p className="mt-1 text-3xl font-semibold">{paraHoy.length}</p>
+          <p className="text-sm text-stone-600">
+            {formatearGs(paraHoy.reduce((s, p) => s + p.total, 0))}
+          </p>
+        </Link>
+        <Link
+          href="/pedidos"
+          className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-stone-200 hover:ring-marca-600"
+        >
+          <p className="text-sm text-stone-500">Para mañana</p>
+          <p className="mt-1 text-3xl font-semibold">{paraManana.length}</p>
+          <p className="text-sm text-stone-600">
+            {formatearGs(paraManana.reduce((s, p) => s + p.total, 0))}
+          </p>
+        </Link>
+      </div>
+
+      {/* Números */}
+      <section>
+        <h2 className="mb-2 font-medium">Nuestros números</h2>
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { titulo: "Hoy", r: ventasHoy },
+            { titulo: "Esta semana", r: ventasSemana },
+            { titulo: "Este mes", r: ventasMes },
+          ].map(({ titulo, r }) => (
+            <div key={titulo} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
+              <p className="text-xs text-stone-500">{titulo}</p>
+              <p className="mt-1 font-semibold tabular-nums sm:text-lg">{formatearGs(r.total)}</p>
+              <p className="text-xs text-stone-500">
+                {r.cantidad} {r.cantidad === 1 ? "pedido" : "pedidos"}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-stone-500">
+          Cuenta los pedidos entregados. Ticket promedio del mes: {formatearGs(ventasMes.promedio)}.
+        </p>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* A quién escribirle */}
+        <section>
+          <h2 className="mb-2 font-medium">A quién escribirle</h2>
+          {escribir.length === 0 ? (
+            <p className="rounded-xl bg-white px-4 py-5 text-sm text-stone-500 ring-1 ring-stone-200">
+              Nadie lleva más de {DIAS_SIN_PEDIDO} días sin pedir. 👍
+            </p>
+          ) : (
+            <ul className="divide-y divide-stone-100 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
+              {escribir.map((c) => (
+                <li key={c.id} className="flex items-center gap-3 px-4 py-3">
+                  <Link href={`/clientes/${c.id}`} className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{c.nombre}</span>
+                    <span className="block text-sm text-stone-500">
+                      Hace {c.dias} días que no pide{c.zona ? ` · ${c.zona}` : ""}
+                    </span>
+                  </Link>
+                  {c.telefono ? (
+                    <BotonWhatsApp telefono={c.telefono} nombre={c.nombre} compacto />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Más vendidos */}
+        <section>
+          <h2 className="mb-2 font-medium">Lo más vendido del mes</h2>
+          {top.length === 0 ? (
+            <p className="rounded-xl bg-white px-4 py-5 text-sm text-stone-500 ring-1 ring-stone-200">
+              Todavía no hay pedidos entregados este mes.
+            </p>
+          ) : (
+            <ol className="divide-y divide-stone-100 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
+              {top.map((p, i) => (
+                <li key={p.descripcion} className="flex justify-between px-4 py-2.5 text-sm">
+                  <span>
+                    {i + 1}. {p.descripcion}
+                  </span>
+                  <span className="tabular-nums">{formatearGs(p.total)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+
+      {/* A quién cobrarle */}
+      <section className="rounded-xl border border-dashed border-stone-300 p-4 text-sm text-stone-600">
+        <strong className="text-stone-800">A quién cobrarle:</strong> llega con el módulo de Cobros
+        (etapa 4). Entregado este mes: {formatearGs(ventasMes.total)}.
+      </section>
     </div>
   );
 }

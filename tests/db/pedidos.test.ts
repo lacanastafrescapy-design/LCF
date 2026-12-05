@@ -196,3 +196,19 @@ describe("modificar y cambiar de estado", () => {
     expect(a.length).toBeGreaterThan(0);
   });
 });
+
+describe("actividad de clientes", () => {
+  it("muestra el último pedido sin contar anulados y respeta permisos", async () => {
+    const filas = await comoUsuario(
+      sql,
+      ventas,
+      (tx) =>
+        tx`select ultimo_pedido::text, cantidad_pedidos::int from actividad_clientes where id = ${cliente}`,
+    );
+    expect(filas[0]).toMatchObject({ ultimo_pedido: ENTREGA });
+    expect(filas[0]!.cantidad_pedidos).toBeGreaterThan(0);
+    await expect(
+      comoUsuario(sql, null, (tx) => tx`select * from actividad_clientes`),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
