@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { formatearGs } from "@/lib/dinero";
-import { formatearFecha, hoyEnParaguay } from "@/lib/fechas";
+import { formatearFecha, formatearFechaConDia, horaEnParaguay, hoyEnParaguay } from "@/lib/fechas";
+import { obtenerAjustes } from "@/modules/ajustes/queries";
+import { minutosParaCorte, proximaFechaReparto } from "@/modules/proveedores/rules";
 import { exigirUsuario, permisosActuales } from "@/lib/sesion";
 import { datosInicio } from "@/modules/inicio/queries";
 import {
@@ -21,11 +23,20 @@ export default async function Inicio() {
   const desdeMes = inicioMes(hoy);
   const desdeSemana = inicioSemana(hoy);
   const desdeVentas = desdeSemana < desdeMes ? desdeSemana : desdeMes;
-  const [usuario, permisos, datos] = await Promise.all([
+  const [usuario, permisos, datos, ajustes] = await Promise.all([
     exigirUsuario(),
     permisosActuales(),
     datosInicio(hoy, desdeVentas, desdeMes, manana),
+    obtenerAjustes(),
   ]);
+  const hora = horaEnParaguay();
+  const faltanCorte = minutosParaCorte(hora, ajustes.hora_corte);
+  const proximoReparto = proximaFechaReparto(
+    hoy,
+    "00:00",
+    ajustes.hora_corte,
+    ajustes.dias_reparto,
+  );
 
   const paraHoy = datos.pendientes.filter((p) => p.fecha_entrega <= hoy);
   const paraManana = datos.pendientes.filter((p) => p.fecha_entrega === manana);
@@ -55,6 +66,31 @@ export default async function Inicio() {
           </Link>
         ) : null}
       </div>
+
+      {/* Corte */}
+      {permisos.has("proveedores.ver") ? (
+        <Link
+          href={`/compras?fecha=${proximoReparto}`}
+          className={`flex items-center justify-between gap-3 rounded-xl p-4 shadow-sm ring-1 ${
+            faltanCorte > 0 && faltanCorte <= 120
+              ? "bg-amber-50 ring-amber-300"
+              : "bg-white ring-stone-200 hover:ring-marca-600"
+          }`}
+        >
+          <span>
+            <span className="block font-medium">
+              🛒 Pedido a Juanca para el {formatearFechaConDia(proximoReparto)}
+            </span>
+            <span className="block text-sm text-stone-600">
+              Corte a las {ajustes.hora_corte}
+              {faltanCorte > 0
+                ? ` · faltan ${Math.floor(faltanCorte / 60)} h ${faltanCorte % 60} min`
+                : " · ya pasó el corte"}
+            </span>
+          </span>
+          <span className="text-sm font-medium text-marca-700">Ver lista →</span>
+        </Link>
+      ) : null}
 
       {/* Lo de hoy */}
       <div className="grid gap-3 sm:grid-cols-2">

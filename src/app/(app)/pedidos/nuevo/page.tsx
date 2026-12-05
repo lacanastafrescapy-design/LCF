@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
-import { hoyEnParaguay } from "@/lib/fechas";
+import { horaEnParaguay, hoyEnParaguay } from "@/lib/fechas";
+import { obtenerAjustes } from "@/modules/ajustes/queries";
+import { proximaFechaReparto } from "@/modules/proveedores/rules";
 import { permisosActuales } from "@/lib/sesion";
 import { crearPedido } from "@/modules/pedidos/actions";
 import { opcionesFormulario } from "@/modules/pedidos/queries";
@@ -16,7 +18,17 @@ export default async function PaginaNuevoPedido({
 }) {
   if (!(await permisosActuales()).has("pedidos.crear")) redirect("/pedidos");
   const { cliente } = await searchParams;
-  const { clientes, productos } = await opcionesFormulario();
+  const [{ clientes, productos }, ajustes] = await Promise.all([
+    opcionesFormulario(),
+    obtenerAjustes(),
+  ]);
+  const hoy = hoyEnParaguay();
+  const sugerida = proximaFechaReparto(
+    hoy,
+    horaEnParaguay(),
+    ajustes.hora_corte,
+    ajustes.dias_reparto,
+  );
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Nuevo pedido</h1>
@@ -25,7 +37,8 @@ export default async function PaginaNuevoPedido({
         clave={randomUUID()}
         clientes={clientes}
         productos={productos}
-        hoy={hoyEnParaguay()}
+        hoy={hoy}
+        fechaSugerida={sugerida}
         clienteInicial={clientes.find((c) => c.id === cliente)}
         volver="/pedidos"
       />

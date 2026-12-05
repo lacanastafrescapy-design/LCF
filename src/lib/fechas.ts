@@ -51,3 +51,15 @@ export function formatearFechaConDia(fecha: string): string {
   const [, m, d] = fecha.split("-");
   return `${DIAS_SEMANA[dia]} ${d}/${m}`;
 }
+
+const formatoHora = new Intl.DateTimeFormat("en-GB", {
+  timeZone: ZONA_HORARIA,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Hora actual en Paraguay, "HH:MM". */
+export function horaEnParaguay(ahora: Date = new Date()): string {
+  return formatoHora.format(ahora);
+}

@@ -40,6 +40,8 @@ type Props = {
   clientes: ClienteOpcion[];
   productos: ProductoOpcion[];
   hoy: string;
+  /** Próximo día de reparto según el corte. */
+  fechaSugerida?: string;
   clienteInicial?: ClienteOpcion;
   pedido?: PedidoInicial;
   volver: string;
@@ -63,7 +65,7 @@ export function FormularioPedido(props: Props) {
   const [buscarCliente, setBuscarCliente] = useState("");
   // Grupo Petra: sin costo de envío.
   const sinEnvio = cliente?.tipo === "petra";
-  const [fecha, setFecha] = useState(pedido?.fecha_entrega ?? hoy);
+  const [fecha, setFecha] = useState(pedido?.fecha_entrega ?? props.fechaSugerida ?? hoy);
   const [envio, setEnvio] = useState(pedido && pedido.envio > 0 ? miles(pedido.envio) : "");
   const [notas, setNotas] = useState(pedido?.notas ?? "");
   const [buscarProducto, setBuscarProducto] = useState("");
