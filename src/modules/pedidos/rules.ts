@@ -1,6 +1,6 @@
 /** Reglas puras de pedidos. */
 import { formatearGs, subtotalRenglon, sumarGs } from "@/lib/dinero";
-import { formatearFecha } from "@/lib/fechas";
+import { formatearFechaConDia } from "@/lib/fechas";
 
 export const ESTADOS = {
   tomado: { nombre: "Tomado", clase: "bg-amber-100 text-amber-900" },
@@ -74,32 +74,51 @@ export type PedidoResumen = {
   }[];
 };
 
-/** Texto del pedido para mandar al cliente por WhatsApp. */
+/**
+ * Mensaje del pedido para WhatsApp: prolijo, con negritas (*así*) y emojis.
+ * Con datos de transferencia es el "detalle" final; sin ellos, la confirmación del pedido.
+ */
 export function resumenParaCliente(
   nombre: string,
   p: PedidoResumen,
   datosTransferencia?: string | null,
+  opciones: { sinCostoEnvio?: boolean } = {},
 ): string {
   const primero = nombre.trim().split(/\s+/)[0] ?? "";
-  const lineas = p.renglones.map(
-    (r) =>
-      `• ${mostrarCantidad(r.cantidad)} ${r.unidad} ${r.descripcion}` +
-      (r.precio_unitario !== undefined ? ` x ${formatearGs(r.precio_unitario)}` : "") +
-      `: ${formatearGs(r.subtotal)}`,
-  );
+  const esDetalle = Boolean(datosTransferencia?.trim());
+  const lineas = p.renglones.map((r) => {
+    const precio = r.precio_unitario !== undefined ? ` x ${formatearGs(r.precio_unitario)}` : "";
+    return `▫️ ${r.descripcion} · ${mostrarCantidad(r.cantidad)} ${r.unidad}${precio} = *${formatearGs(r.subtotal)}*`;
+  });
+  const envio =
+    p.envio > 0
+      ? `🚚 Envío: ${formatearGs(p.envio)}`
+      : opciones.sinCostoEnvio
+        ? "🚚 Envío: *sin costo* 🎁"
+        : null;
   return [
-    `Hola ${primero}! Tu pedido ${p.numero} de La Canasta Fresca 🧺`,
-    `Entrega: ${formatearFecha(p.fecha_entrega)}`,
+    "🧺 *La Canasta Fresca*",
     "",
+    esDetalle
+      ? `¡Hola ${primero}! 😊 Te pasamos el detalle de tu pedido.`
+      : `¡Hola ${primero}! 😊 Recibimos tu pedido, ¡gracias!`,
+    "",
+    `📦 *Pedido ${p.numero}*`,
+    `📅 Entrega: ${formatearFechaConDia(p.fecha_entrega)}`,
+    "",
+    "🥬 *Productos*",
     ...lineas,
-    p.envio > 0 ? `• Envío: ${formatearGs(p.envio)}` : null,
+    envio ? "" : null,
+    envio,
     "",
-    `Total: ${formatearGs(p.total)}`,
-    datosTransferencia?.trim() ? "" : null,
-    datosTransferencia?.trim() ? `Datos para transferir:\n${datosTransferencia.trim()}` : null,
-    datosTransferencia?.trim()
-      ? "\nCuando transfieras, mandame el comprobante por acá. ¡Gracias!"
-      : null,
+    `💰 *Total: ${formatearGs(p.total)}*`,
+    esDetalle ? "" : null,
+    esDetalle ? "🏦 *Datos para transferir*" : null,
+    esDetalle ? datosTransferencia!.trim() : null,
+    esDetalle ? "" : null,
+    esDetalle ? "📲 Cuando transfieras, mandanos el comprobante por acá." : null,
+    "",
+    "¡Gracias por elegirnos! 💚",
   ]
     .filter((l) => l !== null)
     .join("\n");

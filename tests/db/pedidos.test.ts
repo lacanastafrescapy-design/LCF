@@ -315,3 +315,20 @@ describe("costos del proveedor, cierre y ajustes", () => {
     await expect(sql`delete from ajustes`).rejects.toThrow();
   });
 });
+
+describe("Grupo Petra", () => {
+  it("no paga envío", async () => {
+    const petra = await rpc(duenio, async (tx) => {
+      const [f] =
+        await tx`select public.crear_cliente(${randomUUID()}, ${tx.json({ nombre: "Vecina Petra Prueba", tipo: "petra" })}) as id`;
+      return f!.id as string;
+    });
+    await expect(crearPedido(ventas, { ...basico(), cliente_id: petra })).rejects.toThrow(
+      /Grupo Petra/,
+    );
+    const id = await crearPedido(ventas, { ...basico(), cliente_id: petra, envio: 0 });
+    const [p] = await sql`select envio, total, subtotal from pedidos where id = ${id}`;
+    expect(p!.envio).toBe("0");
+    expect(p!.total).toBe(p!.subtotal);
+  });
+});

@@ -6,7 +6,7 @@ import { formatearGs, interpretarGs } from "@/lib/dinero";
 import { calcularTotales, interpretarCantidad, mostrarCantidad } from "../rules";
 import type { EstadoFormulario } from "../actions";
 
-type ClienteOpcion = { id: string; nombre: string; zona: string | null };
+type ClienteOpcion = { id: string; nombre: string; zona: string | null; tipo?: string };
 type ProductoOpcion = { id: string; nombre: string; unidad: string; precio: number };
 
 type Linea = {
@@ -61,6 +61,8 @@ export function FormularioPedido(props: Props) {
     pedido?.cliente ?? props.clienteInicial ?? null,
   );
   const [buscarCliente, setBuscarCliente] = useState("");
+  // Grupo Petra: sin costo de envío.
+  const sinEnvio = cliente?.tipo === "petra";
   const [fecha, setFecha] = useState(pedido?.fecha_entrega ?? hoy);
   const [envio, setEnvio] = useState(pedido && pedido.envio > 0 ? miles(pedido.envio) : "");
   const [notas, setNotas] = useState(pedido?.notas ?? "");
@@ -95,8 +97,8 @@ export function FormularioPedido(props: Props) {
       cantidad: interpretarCantidad(l.cantidad) ?? 0,
       precio_unitario: interpretarGs(l.precio) ?? 0,
     }));
-    return calcularTotales(renglones, interpretarGs(envio || "0") ?? 0);
-  }, [lineas, envio]);
+    return calcularTotales(renglones, sinEnvio ? 0 : (interpretarGs(envio || "0") ?? 0));
+  }, [lineas, envio, sinEnvio]);
 
   function agregar(p: ProductoOpcion) {
     setBuscarProducto("");
@@ -121,7 +123,7 @@ export function FormularioPedido(props: Props) {
   const datos = JSON.stringify({
     cliente_id: cliente?.id ?? "",
     fecha_entrega: fecha,
-    envio: interpretarGs(envio || "0") ?? -1,
+    envio: sinEnvio ? 0 : (interpretarGs(envio || "0") ?? -1),
     notas,
     renglones: lineas.map((l) => ({
       ...(l.id ? { id: l.id } : {}),
@@ -317,10 +319,11 @@ export function FormularioPedido(props: Props) {
           </label>
           <input
             id="envio"
-            value={envio}
+            value={sinEnvio ? "" : envio}
             onChange={(e) => setEnvio(e.target.value)}
             inputMode="numeric"
-            placeholder="0"
+            placeholder={sinEnvio ? "Sin costo (Grupo Petra)" : "0"}
+            disabled={sinEnvio}
             className={estiloCampo}
           />
         </div>
@@ -347,7 +350,9 @@ export function FormularioPedido(props: Props) {
           </div>
           <div className="flex justify-between">
             <dt>Envío</dt>
-            <dd className="tabular-nums">{formatearGs(interpretarGs(envio || "0") ?? 0)}</dd>
+            <dd className="tabular-nums">
+              {sinEnvio ? "Sin costo" : formatearGs(interpretarGs(envio || "0") ?? 0)}
+            </dd>
           </div>
           <div className="flex justify-between pt-1 text-lg font-semibold text-marca-800">
             <dt>Total</dt>

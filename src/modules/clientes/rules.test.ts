@@ -38,7 +38,7 @@ describe("enlaceWhatsApp", () => {
   });
 
   it("saluda con el primer nombre", () => {
-    expect(mensajeSaludo("  Ana María Prueba ")).toMatch(/^Hola Ana!/);
+    expect(mensajeSaludo("  Ana María Prueba ")).toMatch(/^¡Hola Ana! 👋/);
   });
 });
 
@@ -62,5 +62,22 @@ describe("mostrarDias", () => {
     expect(mostrarDias([3])).toBe("Miércoles");
     expect(mostrarDias([3, 1])).toBe("Lunes y Miércoles");
     expect(mostrarDias([1, 3, 5])).toBe("Lunes, Miércoles y Viernes");
+  });
+});
+
+describe("WhatsApp Business en Android", () => {
+  it("apunta al paquete de WhatsApp Business con respaldo a wa.me", async () => {
+    const { enlaceWhatsAppBusinessAndroid } = await import("./rules");
+    const e = enlaceWhatsAppBusinessAndroid("595981000000", "Hola ñ");
+    expect(e).toMatch(/^intent:\/\/send\/\?phone=595981000000&text=Hola%20%C3%B1#Intent;/);
+    expect(e).toContain("package=com.whatsapp.w4b");
+    expect(e).toContain(
+      `S.browser_fallback_url=${encodeURIComponent("https://wa.me/595981000000?text=Hola%20%C3%B1")}`,
+    );
+  });
+  it("Grupo Petra no paga envío", async () => {
+    const { pagaEnvio } = await import("./rules");
+    expect(pagaEnvio("petra")).toBe(false);
+    expect(pagaEnvio("empresa")).toBe(true);
   });
 });
