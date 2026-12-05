@@ -9,6 +9,7 @@ import {
   inicioMes,
   inicioSemana,
   masVendidos,
+  resumenGanancia,
   resumenVentas,
   sumarDias,
 } from "@/modules/inicio/rules";
@@ -31,6 +32,7 @@ export default async function Inicio() {
   const ventasHoy = resumenVentas(datos.entregados, hoy);
   const ventasSemana = resumenVentas(datos.entregados, desdeSemana);
   const ventasMes = resumenVentas(datos.entregados, desdeMes);
+  const gananciaMes = resumenGanancia(datos.entregados, desdeMes);
   const escribir = clientesParaEscribir(datos.actividad, hoy);
   const top = masVendidos(datos.renglones);
   // "La Canasta Fresca" no se corta en "La": si la primera palabra es muy corta, va el nombre entero.
@@ -78,6 +80,35 @@ export default async function Inicio() {
         </Link>
       </div>
 
+      {/* Para cerrar */}
+      {datos.sinCerrar.length > 0 ? (
+        <section>
+          <h2 className="mb-2 font-medium">
+            Para cerrar precios y enviar detalle ({datos.sinCerrar.length})
+          </h2>
+          <ul className="divide-y divide-stone-100 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-amber-300">
+            {datos.sinCerrar.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/pedidos/${p.id}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-stone-50"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{p.cliente}</span>
+                    <span className="block text-sm text-stone-500">
+                      {p.numero} · entrega {formatearFecha(p.fecha_entrega)}
+                    </span>
+                  </span>
+                  <span className="text-sm tabular-nums text-stone-600">
+                    {formatearGs(p.total)} est.
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {/* Números */}
       <section>
         <h2 className="mb-2 font-medium">Nuestros números</h2>
@@ -97,7 +128,13 @@ export default async function Inicio() {
           ))}
         </div>
         <p className="mt-2 text-xs text-stone-500">
-          Cuenta los pedidos entregados. Ticket promedio del mes: {formatearGs(ventasMes.promedio)}.
+          Cuenta los pedidos con precios cerrados. Ticket promedio del mes:{" "}
+          {formatearGs(ventasMes.promedio)}. Ganancia del mes en productos:{" "}
+          <strong className="text-marca-800">{formatearGs(gananciaMes.ganancia)}</strong>
+          {gananciaMes.sinCosto > 0
+            ? ` (faltan costos en ${gananciaMes.sinCosto} pedido${gananciaMes.sinCosto > 1 ? "s" : ""})`
+            : ""}
+          .
         </p>
       </section>
 
@@ -133,7 +170,7 @@ export default async function Inicio() {
           <h2 className="mb-2 font-medium">Lo más vendido del mes</h2>
           {top.length === 0 ? (
             <p className="rounded-xl bg-white px-4 py-5 text-sm text-stone-500 ring-1 ring-stone-200">
-              Todavía no hay pedidos entregados este mes.
+              Todavía no hay pedidos cerrados este mes.
             </p>
           ) : (
             <ol className="divide-y divide-stone-100 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
@@ -153,7 +190,7 @@ export default async function Inicio() {
       {/* A quién cobrarle */}
       <section className="rounded-xl border border-dashed border-stone-300 p-4 text-sm text-stone-600">
         <strong className="text-stone-800">A quién cobrarle:</strong> llega con el módulo de Cobros
-        (etapa 4). Entregado este mes: {formatearGs(ventasMes.total)}.
+        (etapa 4b). Vendido este mes: {formatearGs(ventasMes.total)}.
       </section>
     </div>
   );

@@ -4,6 +4,8 @@ import {
   interpretarCantidad,
   mostrarCantidad,
   resumenParaCliente,
+  aplicarMargen,
+  ganancia,
   siguienteEstado,
 } from "./rules";
 
@@ -61,5 +63,57 @@ describe("resumenParaCliente", () => {
     expect(texto).toContain("• 2,5 kg Tomate: Gs. 37.500");
     expect(texto).toContain("Envío: Gs. 20.000");
     expect(texto).toContain("Total: Gs. 57.500");
+  });
+});
+
+describe("aplicarMargen", () => {
+  it("suma el margen y redondea hacia arriba", () => {
+    expect(aplicarMargen(10000, 25, 500)).toBe(12500);
+    expect(aplicarMargen(10100, 25, 500)).toBe(13000); // 12.625 → 13.000
+    expect(aplicarMargen(7300, 20, 100)).toBe(8800); // 8.760 → 8.800
+    expect(aplicarMargen(3333, 0, 1)).toBe(3333);
+    expect(aplicarMargen(0, 30, 500)).toBe(0);
+  });
+  it("acepta márgenes con decimales y montos grandes sin perder guaraníes", () => {
+    expect(aplicarMargen(1000, 12.5, 1)).toBe(1125);
+    expect(aplicarMargen(1_000_000_000, 10, 1000)).toBe(1_100_000_000);
+  });
+  it("rechaza costos con decimales o negativos", () => {
+    expect(() => aplicarMargen(10.5, 10, 1)).toThrow();
+    expect(() => aplicarMargen(-1, 10, 1)).toThrow();
+  });
+});
+
+describe("ganancia", () => {
+  it("calcula monto y porcentaje sobre el costo", () => {
+    expect(ganancia(12500, 10000)).toEqual({ monto: 2500, porcentaje: 25 });
+    expect(ganancia(5000, 0)).toEqual({ monto: 5000, porcentaje: null });
+    expect(ganancia(9000, 10000)).toEqual({ monto: -1000, porcentaje: -10 });
+  });
+});
+
+describe("resumenParaCliente con datos de transferencia", () => {
+  it("agrega precio unitario y los datos para transferir", () => {
+    const texto = resumenParaCliente(
+      "Ana Prueba",
+      {
+        numero: "PED-000009",
+        fecha_entrega: "2026-12-20",
+        envio: 0,
+        total: 25000,
+        renglones: [
+          {
+            descripcion: "Tomate",
+            unidad: "kg",
+            cantidad: 2.5,
+            precio_unitario: 10000,
+            subtotal: 25000,
+          },
+        ],
+      },
+      "Banco Ficticio · Cuenta 000",
+    );
+    expect(texto).toContain("2,5 kg Tomate x Gs. 10.000: Gs. 25.000");
+    expect(texto).toContain("Datos para transferir:\nBanco Ficticio · Cuenta 000");
   });
 });

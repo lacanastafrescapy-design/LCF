@@ -54,3 +54,30 @@ describe("resumenVentas y masVendidos", () => {
     ]);
   });
 });
+
+describe("resumenGanancia", () => {
+  it("suma solo pedidos con costo completo y cuenta los que faltan", async () => {
+    const { resumenGanancia } = await import("./rules");
+    const r = resumenGanancia(
+      [
+        {
+          fecha_entrega: "2026-12-10",
+          total: 0,
+          subtotal: 12500,
+          costo: 10000,
+          costo_completo: true,
+        },
+        {
+          fecha_entrega: "2026-12-11",
+          total: 0,
+          subtotal: 9000,
+          costo: 4000,
+          costo_completo: false,
+        },
+        { fecha_entrega: "2026-11-30", total: 0, subtotal: 99999, costo: 0, costo_completo: true },
+      ],
+      "2026-12-01",
+    );
+    expect(r).toEqual({ ganancia: 2500, sinCosto: 1 });
+  });
+});

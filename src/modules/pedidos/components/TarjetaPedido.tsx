@@ -37,6 +37,7 @@ export function ListaPedidos({ pedidos, vacio }: { pedidos: PedidoLista[]; vacio
             <span className="text-right">
               <span className="block font-medium tabular-nums">{formatearGs(p.total)}</span>
               <EtiquetaEstado estado={p.estado} />
+              {p.cerrado_en ? <span title="Precios cerrados"> 🔒</span> : null}
             </span>
           </Link>
         </li>
