@@ -33,7 +33,9 @@ export default async function Inicio() {
   const ventasMes = resumenVentas(datos.entregados, desdeMes);
   const escribir = clientesParaEscribir(datos.actividad, hoy);
   const top = masVendidos(datos.renglones);
-  const primerNombre = usuario.nombre.split(" ")[0];
+  // "La Canasta Fresca" no se corta en "La": si la primera palabra es muy corta, va el nombre entero.
+  const primeraPalabra = usuario.nombre.split(" ")[0] ?? usuario.nombre;
+  const primerNombre = primeraPalabra.length > 2 ? primeraPalabra : usuario.nombre;
 
   return (
     <div className="space-y-6">
