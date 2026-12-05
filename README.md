@@ -31,9 +31,19 @@ npm run test:db      # pruebas de la base: RLS, auditoría, fecha mínima, numer
 
 ## Base de datos
 
-Las migraciones están en `supabase/migrations/` y son la única fuente del esquema.
-Se aplican a Supabase desde GitHub Actions cuando el proyecto de Supabase exista (próxima entrega).
+Las migraciones están en `supabase/migrations/` y son la única fuente del esquema. Se aplican a la
+base de desarrollo con el workflow **Base de desarrollo** (GitHub Actions), que usa
+`scripts/aplicar-migraciones.sh` y registra cada archivo aplicado con su hash en `lcf_control.migraciones`.
 
-El primer usuario Dueño se crea una sola vez con `lcf.crear_primer_duenio(id, email, nombre)`.
+El primer usuario Dueño se da de alta una sola vez desde ese mismo workflow (Run workflow → correo y
+nombre de la cuenta creada en Supabase Auth).
+
+## Configuración
+
+| Dónde                     | Variable                               | Qué es                                                           |
+| ------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| Netlify y `.env.local`    | `NEXT_PUBLIC_SUPABASE_URL`             | URL del proyecto de Supabase (pública)                           |
+| Netlify y `.env.local`    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave publicable (pública; sin sesión no da acceso a datos)      |
+| Secreto de GitHub Actions | `SUPABASE_DB_URL_DESARROLLO`           | Conexión a la base (Session pooler). Secreta: nunca en el código |
 
 Ver `docs/decisiones/` para el porqué de cada decisión.

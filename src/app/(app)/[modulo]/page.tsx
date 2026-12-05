@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MODULOS, buscarModulo } from "@/lib/modulos";
+import { buscarModulo } from "@/lib/modulos";
 
 type Props = { params: Promise<{ modulo: string }> };
-
-export function generateStaticParams() {
-  return MODULOS.map((m) => ({ modulo: m.ruta }));
-}
-
-export const dynamicParams = false;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const modulo = buscarModulo((await params).modulo);

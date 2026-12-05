@@ -4,3 +4,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Datos PÚBLICOS del proyecto de Supabase de desarrollo (no son secretos: sin una sesión
+  # válida no dan acceso a ningún dato, porque toda tabla tiene RLS).
+  # Cuando exista producción, sus valores irán en [context.production.environment].
+  NEXT_PUBLIC_SUPABASE_URL = "https://qkfbqrriimgwmvjcumoz.supabase.co"
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Xpyvv2CQ2rDDnWQKwG9vQQ_Uwk74T69"

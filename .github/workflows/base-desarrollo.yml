@@ -1,0 +1,52 @@
+name: Base de desarrollo
+
+# Aplica las migraciones a la base de DESARROLLO en Supabase.
+# - Automático: cada vez que se fusiona algo en main que cambia supabase/migrations.
+# - Manual (Actions → Base de desarrollo → Run workflow): también permite dar de alta
+#   al primer Dueño, una sola vez.
+# Requiere el secreto SUPABASE_DB_URL_DESARROLLO (Settings → Secrets and variables → Actions).
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+    inputs:
+      email_duenio:
+        description: "Primer Dueño: correo de la cuenta creada en Supabase (dejar vacío si ya existe)"
+        required: false
+      nombre_duenio:
+        description: "Primer Dueño: nombre para mostrar"
+        required: false
+
+concurrency:
+  group: base-desarrollo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL_DESARROLLO }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar secreto
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Falta el secreto SUPABASE_DB_URL_DESARROLLO"
+            exit 1
+          fi
+      - name: Instalar cliente de PostgreSQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Aplicar migraciones
+        run: bash scripts/aplicar-migraciones.sh
+      - name: Alta del primer Dueño
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.email_duenio != '' }}
+        env:
+          EMAIL: ${{ inputs.email_duenio }}
+          NOMBRE: ${{ inputs.nombre_duenio || 'Dueño' }}
+        run: bash scripts/crear-primer-duenio.sh
