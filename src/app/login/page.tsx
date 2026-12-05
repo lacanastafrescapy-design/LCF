@@ -5,6 +5,8 @@ import { FormularioLogin } from "./FormularioLogin";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
+import Link from "next/link";
+
 type Props = { searchParams: Promise<{ volver?: string; motivo?: string }> };
 
 export default async function PaginaLogin({ searchParams }: Props) {
@@ -31,8 +33,20 @@ export default async function PaginaLogin({ searchParams }: Props) {
             Tu cuenta no tiene acceso habilitado. Pedile acceso al dueño.
           </p>
         ) : null}
+        {motivo === "enlace-vencido" ? (
+          <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            El enlace venció o ya se usó. Pedí uno nuevo abajo.
+          </p>
+        ) : null}
         {configurado ? (
-          <FormularioLogin volver={volver} />
+          <>
+            <FormularioLogin volver={volver} />
+            <p className="mt-4 text-center text-sm">
+              <Link href="/login/recuperar" className="text-marca-700 underline">
+                ¿Primera vez o te olvidaste la contraseña?
+              </Link>
+            </p>
+          </>
         ) : (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             Falta configurar la conexión con Supabase (variables NEXT_PUBLIC_SUPABASE_URL y

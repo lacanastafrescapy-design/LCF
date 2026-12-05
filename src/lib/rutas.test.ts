@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { destinoSeguro, esRutaPublica } from "./rutas";
 
 describe("esRutaPublica", () => {
-  it("solo el login es público", () => {
+  it("solo el login y la confirmación de correo son públicos", () => {
     expect(esRutaPublica("/login")).toBe(true);
+    expect(esRutaPublica("/auth/confirmar")).toBe(true);
+    expect(esRutaPublica("/authx")).toBe(false);
     expect(esRutaPublica("/")).toBe(false);
     expect(esRutaPublica("/clientes")).toBe(false);
     expect(esRutaPublica("/loginx")).toBe(false);
