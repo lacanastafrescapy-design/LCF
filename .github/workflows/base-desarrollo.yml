@@ -35,17 +35,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verificar secreto
+        id: secreto
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::Falta el secreto SUPABASE_DB_URL_DESARROLLO"
-            exit 1
+            echo "::warning::Falta el secreto SUPABASE_DB_URL_DESARROLLO: no se aplicó ninguna migración. Aplicalas a mano o cargá el secreto."
+            echo "hay=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=si" >> "$GITHUB_OUTPUT"
           fi
       - name: Instalar cliente de PostgreSQL
+        if: steps.secreto.outputs.hay == 'si'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Aplicar migraciones
+        if: steps.secreto.outputs.hay == 'si'
         run: bash scripts/aplicar-migraciones.sh
       - name: Alta del primer Dueño
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.email_duenio != '' }}
+        if: ${{ steps.secreto.outputs.hay == 'si' && github.event_name == 'workflow_dispatch' && inputs.email_duenio != '' }}
         env:
           EMAIL: ${{ inputs.email_duenio }}
           NOMBRE: ${{ inputs.nombre_duenio || 'Dueño' }}
