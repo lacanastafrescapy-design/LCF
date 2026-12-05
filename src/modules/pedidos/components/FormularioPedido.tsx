@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatearGs, interpretarGs } from "@/lib/dinero";
 import { calcularTotales, interpretarCantidad, mostrarCantidad } from "../rules";
 import type { EstadoFormulario } from "../actions";
+import { buscarCliente as clientePorNombre, leerPedido } from "../texto";
 
 type ClienteOpcion = { id: string; nombre: string; zona: string | null; tipo?: string };
 type ProductoOpcion = { id: string; nombre: string; unidad: string; precio: number };
@@ -81,6 +82,58 @@ export function FormularioPedido(props: Props) {
     })),
   );
 
+  const [pegado, setPegado] = useState("");
+  const [lectura, setLectura] = useState<{
+    leidos: number;
+    dudosos: string[];
+    sinReconocer: string[];
+    cliente: string | null;
+  } | null>(null);
+
+  function leerPegado() {
+    const r = leerPedido(pegado, productos);
+    let clienteLeido: string | null = null;
+    if (r.cliente && !cliente) {
+      const hallado = clientePorNombre(r.cliente, clientes);
+      if (hallado) setCliente(hallado);
+      else {
+        setBuscarCliente(r.cliente.split(/\s+/)[0] ?? "");
+        clienteLeido = r.cliente;
+      }
+    }
+    const nuevas = lineas.map((l) => ({ ...l }));
+    for (const renglon of r.renglones) {
+      const p = productos.find((x) => x.id === renglon.producto.id)!;
+      const existente = nuevas.find((l) => l.producto_id === p.id);
+      if (existente) {
+        const previa = interpretarCantidad(existente.cantidad) ?? 0;
+        existente.cantidad = mostrarCantidad(previa + renglon.cantidad);
+        continue;
+      }
+      nuevas.push({
+        clave: `${p.id}-${Date.now()}-${nuevas.length}`,
+        producto_id: p.id,
+        nombre: p.nombre,
+        unidad: p.unidad,
+        cantidad: mostrarCantidad(renglon.cantidad),
+        precio: miles(p.precio),
+      });
+    }
+    setLineas(nuevas);
+    setLectura({
+      leidos: r.renglones.length,
+      dudosos: r.renglones
+        .filter((x) => x.dudoso)
+        .map(
+          (x) =>
+            `"${x.linea}" → ${x.producto.nombre} ${mostrarCantidad(x.cantidad)} ${x.producto.unidad}`,
+        ),
+      sinReconocer: r.sinReconocer,
+      cliente: clienteLeido,
+    });
+    setPegado("");
+  }
+
   const clientesFiltrados = useMemo(() => {
     const q = sinTildes(buscarCliente.trim());
     if (!q) return [];
@@ -139,6 +192,73 @@ export function FormularioPedido(props: Props) {
     <form action={enviar} className="space-y-6">
       {clave ? <input type="hidden" name="clave" value={clave} /> : null}
       <input type="hidden" name="datos" value={datos} />
+
+      {/* Pegar pedido */}
+      {pedido ? null : (
+        <details
+          className="rounded-xl bg-white p-3 ring-1 ring-stone-200"
+          open={!lectura && lineas.length === 0}
+        >
+          <summary className="cursor-pointer text-sm font-medium">Pegar pedido de WhatsApp</summary>
+          <div className="mt-2 space-y-2">
+            <textarea
+              value={pegado}
+              onChange={(e) => setPegado(e.target.value)}
+              rows={6}
+              placeholder={
+                "Pedido 01 Nombre del cliente\n3 zanahorias\n1 kg batata\n1/2 cebolla blanca"
+              }
+              aria-label="Pedido copiado de WhatsApp"
+              className={estiloCampo}
+            />
+            <button
+              type="button"
+              onClick={leerPegado}
+              disabled={!pegado.trim()}
+              className="rounded-lg bg-marca-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-marca-800 disabled:opacity-50"
+            >
+              Leer pedido
+            </button>
+          </div>
+        </details>
+      )}
+      {lectura ? (
+        <div role="status" className="space-y-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
+          <p>
+            Se cargaron <strong>{lectura.leidos}</strong> producto{lectura.leidos === 1 ? "" : "s"}.
+            Revisá cantidades y precios antes de guardar.
+          </p>
+          {lectura.cliente ? (
+            <p>
+              No encontré a &quot;{lectura.cliente}&quot; entre los clientes: elegilo abajo o
+              cargalo.
+            </p>
+          ) : null}
+          {lectura.dudosos.length > 0 ? (
+            <div>
+              <p className="font-medium">Revisá estos:</p>
+              <ul className="list-disc pl-5">
+                {lectura.dudosos.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {lectura.sinReconocer.length > 0 ? (
+            <div>
+              <p className="font-medium text-naranja-600">No los reconocí, agregalos a mano:</p>
+              <ul className="list-disc pl-5">
+                {lectura.sinReconocer.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <button type="button" onClick={() => setLectura(null)} className="text-sky-800 underline">
+            Listo
+          </button>
+        </div>
+      ) : null}
 
       {/* Cliente */}
       <section>
