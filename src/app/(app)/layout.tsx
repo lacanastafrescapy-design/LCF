@@ -1,0 +1,46 @@
+import { Navegacion } from "@/components/Navegacion";
+import { exigirUsuario } from "@/lib/sesion";
+import { cerrarSesion } from "@/app/login/acciones";
+
+const NOMBRE_ROL: Record<string, string> = {
+  duenio: "Dueño",
+  administracion: "Administración",
+  ventas: "Ventas",
+  reparto: "Reparto",
+};
+
+/** Todo lo que está dentro de (app) exige un usuario activo de LCF OS. */
+export default async function LayoutApp({ children }: { children: React.ReactNode }) {
+  const usuario = await exigirUsuario();
+  return (
+    <>
+      <header className="bg-marca-700 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <span className="text-lg font-semibold tracking-tight">LCF OS</span>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden text-right leading-tight sm:block">
+              {usuario.nombre}
+              <span className="block text-xs text-marca-100">
+                {NOMBRE_ROL[usuario.rol] ?? usuario.rol}
+              </span>
+            </span>
+            <form action={cerrarSesion}>
+              <button
+                type="submit"
+                className="rounded-lg bg-marca-800 px-3 py-2 text-xs font-medium hover:bg-marca-600"
+              >
+                Salir
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+      <div className="mx-auto grid max-w-6xl gap-4 px-4 py-4 md:grid-cols-[220px_1fr] md:gap-8 md:py-8">
+        <aside>
+          <Navegacion />
+        </aside>
+        <main>{children}</main>
+      </div>
+    </>
+  );
+}
