@@ -1,5 +1,5 @@
 /** Rutas que se pueden ver sin iniciar sesión. */
-export const RUTAS_PUBLICAS = ["/login"] as const;
+export const RUTAS_PUBLICAS = ["/login", "/auth"] as const;
 
 export function esRutaPublica(ruta: string): boolean {
   return RUTAS_PUBLICAS.some((p) => ruta === p || ruta.startsWith(`${p}/`));
