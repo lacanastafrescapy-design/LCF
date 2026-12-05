@@ -27,3 +27,4 @@ Idioma del producto y del dominio: español de Paraguay (voseo). Moneda: guaran�
 - `src/app/` pantallas (Next.js App Router) · `src/lib/` dinero, fechas, módulos · `src/modules/<modulo>/` reglas, validación, acciones, consultas
 - `supabase/migrations/` SQL versionado · `tests/db/` pruebas de base contra PostgreSQL real (`tests/db/supabase-stub.sql` imita lo que trae Supabase)
 - `docs/decisiones/` decisiones de arquitectura · `.claude/` hooks, subagentes, skills
+- Publicación: Cloudflare Workers con `@opennextjs/cloudflare` (`wrangler.jsonc`, `open-next.config.ts`). Netlify no se usa.

@@ -10,3 +10,6 @@ next-env.d.ts
 .netlify/
 .tmp/
 .claude/settings.local.json
+.open-next/
+.wrangler/
+.dev.vars
