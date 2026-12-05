@@ -1,0 +1,97 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { clienteSupabase } from "@/lib/supabase/servidor";
+import { verificarPermiso } from "@/lib/sesion";
+import { esquemaPedido } from "./validation";
+
+export type EstadoFormulario = { error?: string };
+
+function leerJson(datos: FormData): unknown {
+  try {
+    return JSON.parse(String(datos.get("datos") ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+/** Los mensajes de la base ya están en español; se muestran salvo errores técnicos. */
+function mensajeBase(mensaje: string): string {
+  if (/permission denied|row-level/i.test(mensaje)) return "No tenés permiso para hacer esto.";
+  if (/^[A-ZÁÉÍÓÚ][^_]*\.$/.test(mensaje) && !/violates|syntax|column/.test(mensaje))
+    return mensaje;
+  if (/anterior al inicio|entrega_posterior/.test(mensaje))
+    return "La fecha de entrega no puede ser anterior a hoy.";
+  return "No se pudo guardar. Probá de nuevo en un momento.";
+}
+
+export async function crearPedido(_: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
+  const acceso = await verificarPermiso("pedidos.crear");
+  if ("error" in acceso) return acceso;
+  const clave = z.uuid().safeParse(datos.get("clave"));
+  const resultado = esquemaPedido.safeParse(leerJson(datos));
+  if (!resultado.success)
+    return { error: resultado.error.issues[0]?.message ?? "Revisá los datos." };
+
+  const supabase = await clienteSupabase();
+  const { data: id, error } = await supabase.rpc("crear_pedido", {
+    p_clave: clave.success ? clave.data : randomUUID(),
+    p_datos: resultado.data,
+  });
+  if (error || !id) return { error: mensajeBase(error?.message ?? "") };
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+  redirect(`/pedidos/${id}?nuevo=1`);
+}
+
+export async function actualizarPedido(
+  id: string,
+  _: EstadoFormulario,
+  datos: FormData,
+): Promise<EstadoFormulario> {
+  const acceso = await verificarPermiso("pedidos.editar");
+  if ("error" in acceso) return acceso;
+  const resultado = esquemaPedido.safeParse(leerJson(datos));
+  if (!resultado.success)
+    return { error: resultado.error.issues[0]?.message ?? "Revisá los datos." };
+
+  const supabase = await clienteSupabase();
+  const { error } = await supabase.rpc("actualizar_pedido", { p_id: id, p_datos: resultado.data });
+  if (error) return { error: mensajeBase(error.message) };
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+  redirect(`/pedidos/${id}?guardado=1`);
+}
+
+const PERMISO_ESTADO = {
+  confirmado: "pedidos.editar",
+  entregado: "pedidos.entregar",
+  anulado: "pedidos.anular",
+} as const;
+
+export async function cambiarEstado(
+  id: string,
+  estado: keyof typeof PERMISO_ESTADO,
+  _: EstadoFormulario,
+  datos: FormData,
+): Promise<EstadoFormulario> {
+  const acceso = await verificarPermiso(PERMISO_ESTADO[estado]);
+  if ("error" in acceso) return acceso;
+  const motivo = estado === "anulado" ? String(datos.get("motivo") ?? "").trim() : null;
+  if (estado === "anulado" && (!motivo || motivo.length < 3)) {
+    return { error: "Escribí el motivo (mínimo 3 letras)." };
+  }
+  const supabase = await clienteSupabase();
+  const { error } = await supabase.rpc("cambiar_estado_pedido", {
+    p_id: id,
+    p_estado: estado,
+    p_motivo: motivo,
+  });
+  if (error) return { error: mensajeBase(error.message) };
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+  redirect(`/pedidos/${id}`);
+}
