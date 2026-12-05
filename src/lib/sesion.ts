@@ -36,3 +36,23 @@ export async function exigirUsuario(): Promise<UsuarioActual> {
   if (!usuario) redirect("/login?motivo=sin-acceso");
   return usuario;
 }
+
+/** Códigos de permiso del usuario actual (por ejemplo "clientes.crear"). */
+export const permisosActuales = cache(async (): Promise<Set<string>> => {
+  const usuario = await usuarioActual();
+  if (!usuario) return new Set();
+  const supabase = await clienteSupabase();
+  const { data } = await supabase.from("permisos_rol").select("permiso").eq("rol", usuario.rol);
+  return new Set((data ?? []).map((f) => f.permiso as string));
+});
+
+/** Para acciones del servidor: exige sesión y un permiso; si falta, devuelve el motivo. */
+export async function verificarPermiso(
+  permiso: string,
+): Promise<{ usuario: UsuarioActual } | { error: string }> {
+  const usuario = await usuarioActual();
+  if (!usuario) return { error: "Tu sesión venció. Volvé a ingresar." };
+  const permisos = await permisosActuales();
+  if (!permisos.has(permiso)) return { error: "No tenés permiso para hacer esto." };
+  return { usuario };
+}

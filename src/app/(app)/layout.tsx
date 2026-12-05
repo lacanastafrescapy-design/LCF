@@ -5,6 +5,7 @@ import { cerrarSesion } from "@/app/login/acciones";
 const NOMBRE_ROL: Record<string, string> = {
   duenio: "Dueño",
   administracion: "Administración",
+  socio: "Socio",
   ventas: "Ventas",
   reparto: "Reparto",
 };

@@ -1,0 +1,56 @@
+/** Reglas puras de clientes: sin base de datos ni red. */
+
+export const TIPOS_CLIENTE = {
+  particular: "Particular",
+  empresa: "Empresa",
+  gastronomia: "Gastronomía",
+  otro: "Otro",
+} as const;
+
+export type TipoCliente = keyof typeof TIPOS_CLIENTE;
+
+/**
+ * Normaliza un celular de Paraguay al formato que usa WhatsApp: 5959XXXXXXXX.
+ * Acepta "0981 123 456", "981123456", "+595 981 123-456", "595981123456".
+ * Devuelve null si no parece un número de Paraguay.
+ */
+export function normalizarTelefono(texto: string): string | null {
+  const digitos = texto.replace(/\D/g, "");
+  if (digitos === "") return null;
+  let nacional: string;
+  if (digitos.startsWith("595")) nacional = digitos.slice(3);
+  else if (digitos.startsWith("0")) nacional = digitos.slice(1);
+  else nacional = digitos;
+  if (nacional.startsWith("0")) nacional = nacional.slice(1);
+  if (!/^[1-9]\d{7,9}$/.test(nacional)) return null;
+  return `595${nacional}`;
+}
+
+/** Muestra 595981123456 como "0981 123 456". */
+export function mostrarTelefono(telefono: string): string {
+  const nacional = `0${telefono.slice(3)}`;
+  return nacional.length === 10
+    ? `${nacional.slice(0, 4)} ${nacional.slice(4, 7)} ${nacional.slice(7)}`
+    : nacional;
+}
+
+/** Enlace para abrir el chat de WhatsApp con un mensaje ya escrito. Gratis: no usa la API. */
+export function enlaceWhatsApp(telefono: string, mensaje?: string): string {
+  const base = `https://wa.me/${telefono}`;
+  return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
+}
+
+/** Saludo sugerido usando el primer nombre. */
+export function mensajeSaludo(nombre: string): string {
+  const primero = nombre.trim().split(/\s+/)[0] ?? "";
+  return `Hola ${primero}! Te escribimos de La Canasta Fresca 🧺`;
+}
+
+/**
+ * RUC o CI: solo números, con dígito verificador opcional ("1234567" o "80012345-6").
+ * Devuelve null si no tiene ese formato.
+ */
+export function normalizarDocumento(texto: string): string | null {
+  const limpio = texto.replace(/[.\s]/g, "");
+  return /^\d{3,10}(-\d)?$/.test(limpio) ? limpio : null;
+}
