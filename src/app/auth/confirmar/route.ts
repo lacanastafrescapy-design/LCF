@@ -15,6 +15,12 @@ export async function GET(request: NextRequest) {
   const codigo = url.searchParams.get("code");
   const supabase = await clienteSupabase();
 
+  // Sin parámetros: el enlace trae la sesión después del "#" (correos por defecto de
+  // Supabase). El navegador conserva el "#" al redirigir, así que la lee la página.
+  if (!tokenHash && !codigo) {
+    return NextResponse.redirect(new URL("/auth/enlace", url.origin));
+  }
+
   let ok = false;
   if (tokenHash && tipo && TIPOS.includes(tipo)) {
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: tipo });
