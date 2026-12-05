@@ -1,0 +1,116 @@
+import "server-only";
+import { clienteSupabase } from "@/lib/supabase/servidor";
+import type { EstadoPedido } from "./rules";
+
+export type RenglonPedido = {
+  id: string;
+  producto_id: string;
+  descripcion: string;
+  unidad: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+  orden: number;
+};
+
+export type PedidoLista = {
+  id: string;
+  numero: string;
+  fecha: string;
+  fecha_entrega: string;
+  estado: EstadoPedido;
+  total: number;
+  cliente: { id: string; nombre: string; zona: string | null; telefono: string | null };
+};
+
+export type Pedido = PedidoLista & {
+  envio: number;
+  subtotal: number;
+  notas: string | null;
+  motivo_anulacion: string | null;
+  creado_en: string;
+  renglones: RenglonPedido[];
+};
+
+const COLUMNAS_LISTA =
+  "id, numero, fecha, fecha_entrega, estado, total, cliente:clientes!cliente_id(id, nombre, zona, telefono)";
+
+function aNumeros<T extends Record<string, unknown>>(fila: T, campos: (keyof T)[]): T {
+  const copia = { ...fila };
+  for (const c of campos) if (copia[c] !== null) copia[c] = Number(copia[c]) as T[keyof T];
+  return copia;
+}
+
+/** Pedidos con entrega entre dos fechas (inclusive), sin anulados salvo que se pidan. */
+export async function listarPedidos(opciones: {
+  entregaDesde?: string;
+  entregaHasta?: string;
+  estados?: EstadoPedido[];
+  clienteId?: string;
+  limite?: number;
+  orden?: "entrega" | "recientes";
+}): Promise<PedidoLista[]> {
+  const supabase = await clienteSupabase();
+  let consulta = supabase.from("pedidos").select(COLUMNAS_LISTA);
+  if (opciones.entregaDesde) consulta = consulta.gte("fecha_entrega", opciones.entregaDesde);
+  if (opciones.entregaHasta) consulta = consulta.lte("fecha_entrega", opciones.entregaHasta);
+  if (opciones.estados) consulta = consulta.in("estado", opciones.estados);
+  if (opciones.clienteId) consulta = consulta.eq("cliente_id", opciones.clienteId);
+  consulta =
+    opciones.orden === "recientes"
+      ? consulta.order("creado_en", { ascending: false })
+      : consulta.order("fecha_entrega").order("numero");
+  const { data, error } = await consulta.limit(opciones.limite ?? 100);
+  if (error) throw new Error(`No se pudo leer los pedidos: ${error.message}`);
+  return ((data ?? []) as unknown as PedidoLista[]).map((p) => aNumeros(p, ["total"]));
+}
+
+export async function obtenerPedido(id: string): Promise<Pedido | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await clienteSupabase();
+  const { data, error } = await supabase
+    .from("pedidos")
+    .select(
+      `${COLUMNAS_LISTA}, envio, subtotal, notas, motivo_anulacion, creado_en,
+       renglones:pedido_renglones(id, producto_id, descripcion, unidad, cantidad, precio_unitario, subtotal, orden, activo)`,
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer el pedido: ${error.message}`);
+  if (!data) return null;
+  const p = data as unknown as Omit<Pedido, "renglones"> & {
+    renglones: (RenglonPedido & { activo: boolean })[];
+  };
+  return {
+    ...aNumeros(p, ["total", "envio", "subtotal"]),
+    renglones: p.renglones
+      .filter((r) => r.activo)
+      .sort((a, b) => a.orden - b.orden)
+      .map((r) => aNumeros(r, ["cantidad", "precio_unitario", "subtotal"])),
+  };
+}
+
+/** Datos para el formulario: clientes activos y productos activos. */
+export async function opcionesFormulario() {
+  const supabase = await clienteSupabase();
+  const [clientes, productos] = await Promise.all([
+    supabase
+      .from("clientes")
+      .select("id, nombre, zona")
+      .eq("activo", true)
+      .order("nombre")
+      .limit(2000),
+    supabase
+      .from("productos")
+      .select("id, nombre, unidad, precio, categoria")
+      .eq("activo", true)
+      .order("nombre")
+      .limit(1000),
+  ]);
+  return {
+    clientes: (clientes.data ?? []) as { id: string; nombre: string; zona: string | null }[],
+    productos: (
+      (productos.data ?? []) as { id: string; nombre: string; unidad: string; precio: number }[]
+    ).map((p) => ({ ...p, precio: Number(p.precio) })),
+  };
+}

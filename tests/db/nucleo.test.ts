@@ -217,24 +217,24 @@ describe("auditoría", () => {
 
 describe("numeración de documentos", () => {
   it("entrega números correlativos sin repetir", async () => {
-    await sql`insert into secuencias (tipo, prefijo) values ('pedido', 'PED')`;
+    await sql`insert into secuencias (tipo, prefijo) values ('prueba', 'PRU')`;
     const numeros = await Promise.all(
       [1, 2, 3].map(() =>
-        comoUsuario(sql, ventas, (tx) => tx`select lcf.siguiente_numero('pedido') as n`),
+        comoUsuario(sql, ventas, (tx) => tx`select lcf.siguiente_numero('prueba') as n`),
       ),
     );
-    expect(numeros.map((f) => f[0]!.n).sort()).toEqual(["PED-000001", "PED-000002", "PED-000003"]);
+    expect(numeros.map((f) => f[0]!.n).sort()).toEqual(["PRU-000001", "PRU-000002", "PRU-000003"]);
   });
 
   it("si la operación falla, el número no se pierde", async () => {
     await expect(
       sql.begin(async (tx) => {
-        await tx`select lcf.siguiente_numero('pedido')`;
+        await tx`select lcf.siguiente_numero('prueba')`;
         throw new Error("falla simulada");
       }),
     ).rejects.toThrow("falla simulada");
-    const [fila] = await sql`select lcf.siguiente_numero('pedido') as n`;
-    expect(fila!.n).toBe("PED-000004");
+    const [fila] = await sql`select lcf.siguiente_numero('prueba') as n`;
+    expect(fila!.n).toBe("PRU-000004");
   });
 
   it("avisa si el tipo de documento no existe", async () => {
