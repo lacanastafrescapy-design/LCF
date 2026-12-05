@@ -4,8 +4,8 @@ Centro de operaciones de **La Canasta Fresca**: clientes, pedidos, facturación,
 gastos, finanzas, productos, inventario, entregas, agenda y reportes.
 
 - Inicio de operaciones: 01/12/2026. El sistema arranca vacío: no importa datos anteriores.
-- Costo: planes gratuitos de Supabase, Netlify, GitHub y Google. El único gasto es Claude.
-- Stack: Next.js + TypeScript + Tailwind · PostgreSQL (Supabase) · Vitest · GitHub Actions.
+- Costo: planes gratuitos de Supabase, Cloudflare, GitHub y Google. El único gasto es Claude.
+- Stack: Next.js + TypeScript + Tailwind · PostgreSQL (Supabase) · Cloudflare Workers · Vitest · GitHub Actions.
 
 ## Estado
 
@@ -27,6 +27,7 @@ npm run lint
 npm test             # pruebas unitarias
 npm run db:local     # levanta un PostgreSQL local descartable (Linux/macOS)
 npm run test:db      # pruebas de la base: RLS, auditoría, fecha mínima, numeración
+npm run cf:preview   # prueba local tal como corre en Cloudflare
 ```
 
 ## Base de datos
@@ -40,10 +41,10 @@ nombre de la cuenta creada en Supabase Auth).
 
 ## Configuración
 
-| Dónde                     | Variable                               | Qué es                                                           |
-| ------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
-| Netlify y `.env.local`    | `NEXT_PUBLIC_SUPABASE_URL`             | URL del proyecto de Supabase (pública)                           |
-| Netlify y `.env.local`    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave publicable (pública; sin sesión no da acceso a datos)      |
-| Secreto de GitHub Actions | `SUPABASE_DB_URL_DESARROLLO`           | Conexión a la base (Session pooler). Secreta: nunca en el código |
+| Dónde                              | Variable                               | Qué es                                                           |
+| ---------------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `config-publica.ts` o `.env.local` | `NEXT_PUBLIC_SUPABASE_URL`             | URL del proyecto de Supabase (pública)                           |
+| `config-publica.ts` o `.env.local` | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave publicable (pública; sin sesión no da acceso a datos)      |
+| Secreto de GitHub Actions          | `SUPABASE_DB_URL_DESARROLLO`           | Conexión a la base (Session pooler). Secreta: nunca en el código |
 
 Ver `docs/decisiones/` para el porqué de cada decisión.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPABASE_PUBLICO } from "./config-publica";
 
 const esquema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url({
@@ -17,8 +18,9 @@ export type ConfigSupabase = { url: string; clave: string };
  */
 export function configSupabase(
   entorno: Record<string, string | undefined> = {
-    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_PUBLICO.url,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLICO.clave,
   },
 ): ConfigSupabase | null {
   const resultado = esquema.safeParse(entorno);

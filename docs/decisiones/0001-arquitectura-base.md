@@ -5,7 +5,8 @@
 
 ## Decisión
 
-Aplicación web propia (Next.js + TypeScript) sobre PostgreSQL en Supabase, publicada en Netlify.
+Aplicación web propia (Next.js + TypeScript) sobre PostgreSQL en Supabase, publicada en Netlify
+(reemplazado por Cloudflare Workers, ver 0003).
 Google Workspace (Calendar, Gmail, Drive, Sheets) solo como integración y salida de reportes, nunca
 como base de datos. Sin Apps Script por ahora. Costo cero: únicamente planes gratuitos; el único
 gasto del proyecto es Claude.
