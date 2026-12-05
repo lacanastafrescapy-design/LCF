@@ -13,12 +13,15 @@ export function EnlaceWhatsApp({
   className,
   children,
   etiqueta,
+  alAbrir,
 }: {
   telefono: string;
   mensaje?: string;
   className?: string;
   children: ReactNode;
   etiqueta?: string;
+  /** Se llama al tocar el enlace (por ejemplo, para marcar el mensaje como enviado). */
+  alAbrir?: () => void;
 }) {
   return (
     <a
@@ -28,6 +31,7 @@ export function EnlaceWhatsApp({
       aria-label={etiqueta}
       className={className}
       onClick={(e) => {
+        alAbrir?.();
         if (/Android/i.test(navigator.userAgent)) {
           e.preventDefault();
           window.location.href = enlaceWhatsAppBusinessAndroid(telefono, mensaje);

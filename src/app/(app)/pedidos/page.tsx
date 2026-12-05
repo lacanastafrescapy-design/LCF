@@ -28,14 +28,22 @@ export default async function PaginaPedidos() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Pedidos</h1>
-        {permisos.has("pedidos.crear") ? (
+        <div className="flex gap-2">
           <Link
-            href="/pedidos/nuevo"
-            className="rounded-lg bg-marca-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-marca-800"
+            href="/pedidos/detalles"
+            className="rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-stone-50"
           >
-            + Nuevo pedido
+            Enviar detalles
           </Link>
-        ) : null}
+          {permisos.has("pedidos.crear") ? (
+            <Link
+              href="/pedidos/nuevo"
+              className="rounded-lg bg-marca-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-marca-800"
+            >
+              + Nuevo pedido
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {atrasados.length > 0 ? (

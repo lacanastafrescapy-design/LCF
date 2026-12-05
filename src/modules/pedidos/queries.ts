@@ -77,22 +77,13 @@ export async function listarPedidos(opciones: {
   return ((data ?? []) as unknown as PedidoLista[]).map((p) => aNumeros(p, ["total"]));
 }
 
-export async function obtenerPedido(id: string): Promise<Pedido | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const supabase = await clienteSupabase();
-  const { data, error } = await supabase
-    .from("pedidos")
-    .select(
-      `${COLUMNAS_LISTA}, envio, subtotal, notas, motivo_anulacion, motivo_reapertura, costo,
-       costo_completo, creado_en,
-       renglones:pedido_renglones(id, producto_id, descripcion, unidad, cantidad, precio_unitario,
-         subtotal, costo_unitario, costo_subtotal, orden, activo)`,
-    )
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw new Error(`No se pudo leer el pedido: ${error.message}`);
-  if (!data) return null;
-  const p = data as unknown as Omit<Pedido, "renglones"> & {
+const COLUMNAS_COMPLETAS = `${COLUMNAS_LISTA}, envio, subtotal, notas, motivo_anulacion,
+  motivo_reapertura, costo, costo_completo, creado_en,
+  renglones:pedido_renglones(id, producto_id, descripcion, unidad, cantidad, precio_unitario,
+    subtotal, costo_unitario, costo_subtotal, orden, activo)`;
+
+function normalizarPedido(data: unknown): Pedido {
+  const p = data as Omit<Pedido, "renglones"> & {
     renglones: (RenglonPedido & { activo: boolean })[];
   };
   return {
@@ -110,6 +101,32 @@ export async function obtenerPedido(id: string): Promise<Pedido | null> {
         ]),
       ),
   };
+}
+
+export async function obtenerPedido(id: string): Promise<Pedido | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await clienteSupabase();
+  const { data, error } = await supabase
+    .from("pedidos")
+    .select(COLUMNAS_COMPLETAS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer el pedido: ${error.message}`);
+  return data ? normalizarPedido(data) : null;
+}
+
+/** Pedidos de una fecha de entrega con sus renglones, sin anulados, en orden de carga. */
+export async function pedidosDelDia(fecha: string): Promise<Pedido[]> {
+  const supabase = await clienteSupabase();
+  const { data, error } = await supabase
+    .from("pedidos")
+    .select(COLUMNAS_COMPLETAS)
+    .eq("fecha_entrega", fecha)
+    .neq("estado", "anulado")
+    .order("numero")
+    .limit(300);
+  if (error) throw new Error(`No se pudo leer los pedidos del día: ${error.message}`);
+  return (data ?? []).map(normalizarPedido);
 }
 
 /** Datos para el formulario: clientes activos y productos activos. */
