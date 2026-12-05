@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  listaDelDia,
   calcularTotales,
   interpretarCantidad,
   mostrarCantidad,
@@ -130,5 +131,48 @@ describe("resumenParaCliente · Grupo Petra", () => {
       { sinCostoEnvio: true },
     );
     expect(texto).toContain("🚚 Envío: *sin costo* 🎁");
+  });
+});
+
+describe("listaDelDia", () => {
+  it("pone los pedidos uno debajo del otro con su total", () => {
+    const texto = listaDelDia([
+      {
+        cliente: "Cliente Prueba Uno",
+        envio: 0,
+        total: 21000,
+        renglones: [
+          { descripcion: "Zapallo", unidad: "kg", cantidad: 0.5, subtotal: 9000 },
+          { descripcion: "Banana", unidad: "docena", cantidad: 1, subtotal: 12000 },
+        ],
+      },
+      {
+        cliente: "Cliente Prueba Dos",
+        envio: 10000,
+        total: 30000,
+        renglones: [{ descripcion: "Tomate", unidad: "kg", cantidad: 1, subtotal: 20000 }],
+      },
+    ]);
+    expect(texto).toBe(
+      [
+        "Cliente: Cliente Prueba Uno",
+        "",
+        "* Zapallo 0,5 kg — 9.000",
+        "* Banana 1 docena — 12.000",
+        "",
+        "TOTAL: Gs. 21.000",
+        "",
+        "Cliente: Cliente Prueba Dos",
+        "",
+        "* Tomate 1 kg — 20.000",
+        "* Envío — 10.000",
+        "",
+        "TOTAL: Gs. 30.000",
+      ].join("\n"),
+    );
+  });
+
+  it("sin pedidos devuelve texto vacío", () => {
+    expect(listaDelDia([])).toBe("");
   });
 });

@@ -123,3 +123,32 @@ export function resumenParaCliente(
     .filter((l) => l !== null)
     .join("\n");
 }
+
+export type PedidoParaLista = {
+  cliente: string;
+  envio: number;
+  total: number;
+  renglones: { descripcion: string; unidad: string; cantidad: number; subtotal: number }[];
+};
+
+/**
+ * Lista de los pedidos del día, uno debajo del otro, como la arma Felipe en WhatsApp:
+ * "Cliente: X", un renglón por producto con su precio y el TOTAL.
+ */
+export function listaDelDia(pedidos: readonly PedidoParaLista[]): string {
+  return pedidos
+    .map((p) =>
+      [
+        `Cliente: ${p.cliente.trim()}`,
+        "",
+        ...p.renglones.map(
+          (r) =>
+            `* ${r.descripcion} ${mostrarCantidad(r.cantidad)} ${r.unidad} — ${formatearGs(r.subtotal).replace("Gs. ", "")}`,
+        ),
+        ...(p.envio > 0 ? [`* Envío — ${formatearGs(p.envio).replace("Gs. ", "")}`] : []),
+        "",
+        `TOTAL: ${formatearGs(p.total)}`,
+      ].join("\n"),
+    )
+    .join("\n\n");
+}
