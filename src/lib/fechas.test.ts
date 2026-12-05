@@ -40,3 +40,10 @@ describe("formatearFechaConDia", () => {
     expect(formatearFechaConDia("2026-12-20")).toBe("domingo 20/12");
   });
 });
+
+describe("horaEnParaguay", () => {
+  it("usa la hora de Asunción", async () => {
+    const { horaEnParaguay } = await import("./fechas");
+    expect(horaEnParaguay(new Date("2026-12-07T23:30:00Z"))).toBe("20:30");
+  });
+});

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { guardarAjustes, type EstadoAjustes } from "../actions";
 import type { Ajustes } from "../queries";
+import { DIAS } from "@/modules/clientes/rules";
 
 const REDONDEOS = [
   [1, "Sin redondear"],
@@ -64,6 +65,29 @@ export function FormularioAjustes({
             className={campo}
           />
         </label>
+        <div>
+          <p className="text-sm font-medium">Días de reparto</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {DIAS.map(([n, t]) => (
+              <label
+                key={n}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-stone-300 has-[:checked]:bg-marca-50 has-[:checked]:ring-marca-600"
+              >
+                <input
+                  type="checkbox"
+                  name="dias_reparto"
+                  value={n}
+                  defaultChecked={ajustes.dias_reparto.includes(n)}
+                  className="h-4 w-4 accent-marca-700"
+                />
+                {t}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-stone-500">
+            Los pedidos nuevos proponen el próximo día de reparto según la hora de corte.
+          </p>
+        </div>
         <label className="block text-sm font-medium">
           Datos para transferir (van al final del detalle que recibe el cliente)
           <textarea

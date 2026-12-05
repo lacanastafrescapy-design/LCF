@@ -332,3 +332,57 @@ describe("Grupo Petra", () => {
     expect(p!.total).toBe(p!.subtotal);
   });
 });
+
+describe("pedido al proveedor", () => {
+  const FECHA = "2026-12-22";
+  async function proveedor(usuario: string, clave = randomUUID()) {
+    return rpc(usuario, async (tx) => {
+      const [f] =
+        await tx`select public.crear_proveedor(${clave}, ${tx.json({ nombre: "Proveedor Prueba", telefono: "595981999999" })}) as id`;
+      return f!.id as string;
+    });
+  }
+  const armar = (usuario: string, prov: string, clave = randomUUID(), fecha = FECHA) =>
+    rpc(usuario, async (tx) => {
+      const [f] = await tx`select public.armar_pedido_proveedor(${clave}, ${prov}, ${fecha}) as id`;
+      return f!.id as string;
+    });
+
+  it("solo dueño o socio crean proveedores, sin duplicar con la misma clave", async () => {
+    await expect(proveedor(ventas)).rejects.toThrow(/permiso/);
+    const clave = randomUUID();
+    const a = await proveedor(duenio, clave);
+    expect(await proveedor(duenio, clave)).toBe(a);
+    const [p] = await sql`select numero from proveedores where id = ${a}`;
+    expect(p!.numero).toMatch(/^PRV-\d{4}$/);
+  });
+
+  it("junta los pedidos sin enviar de la fecha, los confirma y no los repite", async () => {
+    const prov = await proveedor(duenio);
+    const p1 = await crearPedido(ventas, { ...basico(), fecha_entrega: FECHA });
+    const p2 = await crearPedido(ventas, { ...basico(), fecha_entrega: FECHA });
+    const otro = await crearPedido(ventas, { ...basico(), fecha_entrega: "2026-12-23" });
+    await expect(armar(ventas, prov)).rejects.toThrow(/permiso/);
+    const clave = randomUUID();
+    const oc = await armar(duenio, prov, clave);
+    expect(await armar(duenio, prov, clave)).toBe(oc);
+    const filas =
+      await sql`select id, estado, pedido_proveedor_id from pedidos where id in ${sql([p1, p2, otro])}`;
+    const por = Object.fromEntries(filas.map((f) => [f.id, f]));
+    expect(por[p1]).toMatchObject({ estado: "confirmado", pedido_proveedor_id: oc });
+    expect(por[p2]).toMatchObject({ estado: "confirmado", pedido_proveedor_id: oc });
+    expect(por[otro]).toMatchObject({ estado: "tomado", pedido_proveedor_id: null });
+    await expect(armar(duenio, prov)).rejects.toThrow(/No hay pedidos nuevos/);
+    // Un pedido que llega tarde va en un segundo pedido al proveedor.
+    const tarde = await crearPedido(ventas, { ...basico(), fecha_entrega: FECHA });
+    const oc2 = await armar(duenio, prov);
+    expect(oc2).not.toBe(oc);
+    const [t] = await sql`select pedido_proveedor_id from pedidos where id = ${tarde}`;
+    expect(t!.pedido_proveedor_id).toBe(oc2);
+  });
+
+  it("los proveedores no se borran", async () => {
+    const prov = await proveedor(duenio);
+    await expect(sql`delete from proveedores where id = ${prov}`).rejects.toThrow();
+  });
+});

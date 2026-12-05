@@ -14,6 +14,7 @@ export async function guardarAjustes(_: EstadoAjustes, datos: FormData): Promise
     margen_porcentaje: String(datos.get("margen_porcentaje") ?? ""),
     redondeo: String(datos.get("redondeo") ?? ""),
     hora_corte: String(datos.get("hora_corte") ?? ""),
+    dias_reparto: datos.getAll("dias_reparto").map(Number),
     datos_transferencia: String(datos.get("datos_transferencia") ?? ""),
   });
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Revisá los datos." };

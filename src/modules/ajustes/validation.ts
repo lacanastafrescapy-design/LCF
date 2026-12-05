@@ -18,6 +18,10 @@ export const esquemaAjustes = z.object({
     .number()
     .refine((n) => [1, 50, 100, 500, 1000].includes(n), { message: "Elegí un redondeo." }),
   hora_corte: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Elegí la hora de corte." }),
+  dias_reparto: z
+    .array(z.number().int().min(1).max(7))
+    .min(1, { message: "Marcá al menos un día de reparto." })
+    .transform((d) => [...new Set(d)].sort()),
   datos_transferencia: z
     .string()
     .trim()
