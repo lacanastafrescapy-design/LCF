@@ -4,6 +4,7 @@ import { useActionState, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { EstadoCobro } from "../actions";
 import { MEDIOS } from "../rules";
+import { achicarFoto } from "@/lib/fotos";
 
 type ClienteOpcion = { id: string; nombre: string };
 
@@ -11,24 +12,6 @@ const estiloCampo =
   "block w-full rounded-lg border border-stone-300 bg-white px-3 py-3 text-base focus:border-marca-600 focus:ring-2 focus:ring-marca-100 focus:outline-none";
 
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** Achica la foto en el celular (máx. 1600 px, JPG) para que suba rápido. */
-async function achicarFoto(archivo: File): Promise<File> {
-  if (!archivo.type.startsWith("image/") || archivo.size < 400_000) return archivo;
-  try {
-    const imagen = await createImageBitmap(archivo);
-    const escala = Math.min(1, 1600 / Math.max(imagen.width, imagen.height));
-    const lienzo = document.createElement("canvas");
-    lienzo.width = Math.round(imagen.width * escala);
-    lienzo.height = Math.round(imagen.height * escala);
-    lienzo.getContext("2d")!.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-    const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", 0.82));
-    if (!blob || blob.size >= archivo.size) return archivo;
-    return new File([blob], "comprobante.jpg", { type: "image/jpeg" });
-  } catch {
-    return archivo;
-  }
-}
 
 export function FormularioCobro({
   accion,

@@ -21,6 +21,7 @@ import { obtenerAjustes } from "@/modules/ajustes/queries";
 import { EtiquetaEstado } from "@/modules/pedidos/components/TarjetaPedido";
 import { pagaEnvio } from "@/modules/clientes/rules";
 import { EnlaceWhatsApp } from "@/components/EnlaceWhatsApp";
+import { facturaDePedido } from "@/modules/facturas/queries";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -41,6 +42,10 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
     obtenerAjustes(),
   ]);
   if (!pedido) notFound();
+  const factura =
+    pedido.cerrado_en !== null && permisos.has("facturas.ver")
+      ? await facturaDePedido(pedido.id)
+      : null;
   const anulado = pedido.estado === "anulado";
   const bloqueado = pedido.cerrado_en !== null;
   const editable = !anulado && !bloqueado;
@@ -249,6 +254,33 @@ export default async function PaginaPedido({ params, searchParams }: Props) {
         >
           Mandar el pedido (precios estimados) por WhatsApp
         </EnlaceWhatsApp>
+      ) : null}
+
+      {bloqueado && permisos.has("facturas.ver") ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 text-sm ring-1 ring-stone-200">
+          {factura ? (
+            <>
+              <span>
+                🧾 Factura <strong>{factura.numero}</strong>
+              </span>
+              <Link href={`/facturas/${factura.id}`} className="text-marca-700 underline">
+                Ver y compartir
+              </Link>
+            </>
+          ) : (
+            <>
+              <span className="text-stone-600">Sin factura guardada.</span>
+              {permisos.has("facturas.registrar") ? (
+                <Link
+                  href={`/facturas/nueva?pedido=${pedido.id}`}
+                  className="rounded-lg border border-stone-300 px-3 py-2 hover:bg-stone-50"
+                >
+                  Guardar factura
+                </Link>
+              ) : null}
+            </>
+          )}
+        </section>
       ) : null}
 
       {bloqueado && permisos.has("pedidos.reabrir") ? (
