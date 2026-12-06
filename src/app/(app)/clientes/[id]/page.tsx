@@ -177,6 +177,14 @@ export default async function PaginaCliente({ params, searchParams }: Props) {
               ))}
             </ul>
           ) : null}
+          {permisos.has("facturas.ver") ? (
+            <Link
+              href={`/facturas?cliente=${id}`}
+              className="inline-block text-sm text-marca-700 underline"
+            >
+              Ver sus facturas
+            </Link>
+          ) : null}
           {cobros.length > 0 ? (
             <div>
               <h3 className="text-sm text-stone-500">Últimos cobros</h3>

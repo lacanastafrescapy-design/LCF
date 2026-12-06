@@ -152,3 +152,47 @@ export function listaDelDia(pedidos: readonly PedidoParaLista[]): string {
     )
     .join("\n\n");
 }
+
+export type PedidoParaResultado = {
+  subtotal: number;
+  envio: number;
+  costo: number;
+  costo_completo: boolean;
+  cerrado_en: string | null;
+};
+
+/**
+ * Resultado de una entrega (como el reparto de los martes): venta de productos menos
+ * costo de Juanca, y la mitad para cada uno. Solo cuenta pedidos con precios cerrados.
+ */
+export function resultadoDelDia(pedidos: readonly PedidoParaResultado[]) {
+  const cerrados = pedidos.filter((p) => p.cerrado_en !== null);
+  const venta = sumarGs(cerrados.map((p) => p.subtotal));
+  const costo = sumarGs(cerrados.map((p) => p.costo));
+  const ganancia = venta - costo;
+  return {
+    venta,
+    costo,
+    ganancia,
+    mitad: Math.round(ganancia / 2),
+    envios: sumarGs(cerrados.map((p) => p.envio)),
+    cerrados: cerrados.length,
+    sinCerrar: pedidos.length - cerrados.length,
+    sinCosto: cerrados.filter((p) => !p.costo_completo).length,
+  };
+}
+
+/** Mensaje en el formato que usa el dueño para el resultado del día. */
+export function mensajeResultado(fecha: string, r: ReturnType<typeof resultadoDelDia>): string {
+  const [, m, d] = fecha.split("-");
+  const sinGs = (n: number) => formatearGs(n).replace("Gs. ", "");
+  return [
+    `RESULTADO PEDIDOS – ${Number(d)}/${Number(m)}`,
+    "",
+    `Venta: ${formatearGs(r.venta)}`,
+    `Costo: ${formatearGs(r.costo)}`,
+    `GANANCIA: ${formatearGs(r.ganancia)}`,
+    "",
+    `${sinGs(r.ganancia)} / 2 : ${sinGs(r.mitad)} gs`,
+  ].join("\n");
+}

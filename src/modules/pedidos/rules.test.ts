@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  mensajeResultado,
+  resultadoDelDia,
   listaDelDia,
   calcularTotales,
   interpretarCantidad,
@@ -174,5 +176,48 @@ describe("listaDelDia", () => {
 
   it("sin pedidos devuelve texto vacío", () => {
     expect(listaDelDia([])).toBe("");
+  });
+});
+
+describe("resultadoDelDia", () => {
+  const p = (subtotal: number, costo: number, cerrado = true, completo = true, envio = 0) => ({
+    subtotal,
+    envio,
+    costo,
+    costo_completo: completo,
+    cerrado_en: cerrado ? "2026-12-01T12:00:00Z" : null,
+  });
+
+  it("venta menos costo, mitad para cada uno (ejemplo del dueño)", () => {
+    const r = resultadoDelDia([p(400000, 320000), p(276500, 220000, true, true, 15000)]);
+    expect(r).toMatchObject({
+      venta: 676500,
+      costo: 540000,
+      ganancia: 136500,
+      mitad: 68250,
+      envios: 15000,
+    });
+    expect(mensajeResultado("2026-12-01", r)).toBe(
+      [
+        "RESULTADO PEDIDOS – 1/12",
+        "",
+        "Venta: Gs. 676.500",
+        "Costo: Gs. 540.000",
+        "GANANCIA: Gs. 136.500",
+        "",
+        "136.500 / 2 : 68.250 gs",
+      ].join("\n"),
+    );
+  });
+
+  it("no cuenta pedidos sin cerrar y avisa los que no tienen costo completo", () => {
+    const r = resultadoDelDia([p(100000, 80000), p(50000, 0, false), p(30000, 10000, true, false)]);
+    expect(r).toMatchObject({
+      venta: 130000,
+      costo: 90000,
+      sinCerrar: 1,
+      sinCosto: 1,
+      cerrados: 2,
+    });
   });
 });
