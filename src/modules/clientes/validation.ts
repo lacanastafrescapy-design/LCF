@@ -85,6 +85,21 @@ export const esquemaCliente = z
         }
         return monto;
       }),
+    entregas_por_ciclo: z
+      .string()
+      .trim()
+      .transform((v, ctx) => {
+        if (v === "") return null;
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 1 || n > 60) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Escribí cada cuántas entregas se cobra (1 a 60).",
+          });
+          return z.NEVER;
+        }
+        return n;
+      }),
   })
   .refine((d) => !d.requiere_factura || d.documento, {
     message: "Para facturarle necesitás su RUC o CI.",
@@ -113,5 +128,6 @@ export function leerFormularioCliente(datos: FormData) {
     notas: texto("notas"),
     dias_pedido: datos.getAll("dias_pedido").map((d) => Number(d)),
     presupuesto_fijo: texto("presupuesto_fijo"),
+    entregas_por_ciclo: texto("entregas_por_ciclo"),
   };
 }

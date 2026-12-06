@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { formatearGs } from "@/lib/dinero";
+import { formatearGs, sumarGs } from "@/lib/dinero";
 import { formatearFecha, formatearFechaConDia, horaEnParaguay, hoyEnParaguay } from "@/lib/fechas";
 import { obtenerAjustes } from "@/modules/ajustes/queries";
 import { minutosParaCorte, proximaFechaReparto } from "@/modules/proveedores/rules";
 import { exigirUsuario, permisosActuales } from "@/lib/sesion";
 import { datosInicio } from "@/modules/inicio/queries";
+import { listarSaldos } from "@/modules/cobros/queries";
+import { situacionCobro } from "@/modules/cobros/rules";
 import {
   DIAS_SIN_PEDIDO,
   clientesParaEscribir,
@@ -29,6 +31,10 @@ export default async function Inicio() {
     datosInicio(hoy, desdeVentas, desdeMes, manana),
     obtenerAjustes(),
   ]);
+  const saldos = permisos.has("cobros.ver") ? await listarSaldos() : null;
+  const aCobrar = (saldos ?? []).filter(
+    (s) => situacionCobro(s.saldo, s.pedidos_pendientes, s.entregas_por_ciclo).tipo === "cobrar",
+  );
   const hora = horaEnParaguay();
   const faltanCorte = minutosParaCorte(hora, ajustes.hora_corte);
   const proximoReparto = proximaFechaReparto(
@@ -224,10 +230,50 @@ export default async function Inicio() {
       </div>
 
       {/* A quién cobrarle */}
-      <section className="rounded-xl border border-dashed border-stone-300 p-4 text-sm text-stone-600">
-        <strong className="text-stone-800">A quién cobrarle:</strong> llega con el módulo de Cobros
-        (etapa 4b). Vendido este mes: {formatearGs(ventasMes.total)}.
-      </section>
+      {saldos ? (
+        <section>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 className="font-medium">A quién cobrarle</h2>
+            <Link href="/cobros" className="text-sm text-marca-700 hover:underline">
+              Ver cobros
+            </Link>
+          </div>
+          {aCobrar.length === 0 ? (
+            <p className="rounded-xl bg-white px-4 py-5 text-sm text-stone-500 ring-1 ring-stone-200">
+              Nadie debe nada por ahora. 🎉
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-stone-100 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-stone-200">
+                {aCobrar.slice(0, 6).map((c) => (
+                  <li key={c.cliente_id}>
+                    <Link
+                      href={`/cobros/nuevo?cliente=${c.cliente_id}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-stone-50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{c.nombre}</span>
+                        <span className="block text-sm text-stone-500">
+                          {c.pedidos_pendientes} pedido{c.pedidos_pendientes === 1 ? "" : "s"}
+                          {c.pendiente_desde
+                            ? ` · desde el ${formatearFecha(c.pendiente_desde)}`
+                            : ""}
+                        </span>
+                      </span>
+                      <span className="font-medium tabular-nums">{formatearGs(c.saldo)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-stone-500">
+                Total para cobrar:{" "}
+                <strong>{formatearGs(sumarGs(aCobrar.map((c) => c.saldo)))}</strong>
+                {aCobrar.length > 6 ? ` · y ${aCobrar.length - 6} más en Cobros` : ""}
+              </p>
+            </>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }
