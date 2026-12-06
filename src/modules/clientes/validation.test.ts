@@ -14,6 +14,7 @@ const base = {
   notas: "",
   dias_pedido: [] as number[],
   presupuesto_fijo: "",
+  entregas_por_ciclo: "",
 };
 
 describe("esquemaCliente", () => {

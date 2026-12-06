@@ -133,6 +133,20 @@ export function FormularioCliente({ accion, clave, cliente, volver }: Props) {
           />
           {error("presupuesto_fijo")}
         </Campo>
+        <Campo
+          etiqueta="Cobrar cada cuántas entregas (empresas, opcional)"
+          para="entregas_por_ciclo"
+        >
+          <input
+            id="entregas_por_ciclo"
+            name="entregas_por_ciclo"
+            inputMode="numeric"
+            placeholder="Vacío = cada pedido. MIPAC: 8"
+            defaultValue={cliente?.entregas_por_ciclo ?? ""}
+            className={estiloCampo}
+          />
+          {error("entregas_por_ciclo")}
+        </Campo>
       </fieldset>
 
       <fieldset className="space-y-4 rounded-xl border border-stone-200 p-4">

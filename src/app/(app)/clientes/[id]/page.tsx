@@ -8,6 +8,9 @@ import { TIPOS_CLIENTE, mostrarDias, mostrarTelefono } from "@/modules/clientes/
 import { desactivarCliente, reactivarCliente } from "@/modules/clientes/actions";
 import { BotonWhatsApp } from "@/modules/clientes/components/BotonWhatsApp";
 import { FormularioBaja } from "@/components/FormularioBaja";
+import { formatearFecha } from "@/lib/fechas";
+import { listarCobros, pedidosPendientes, saldoDeCliente } from "@/modules/cobros/queries";
+import { MEDIOS, situacionCobro, textoSituacion } from "@/modules/cobros/rules";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -24,7 +27,13 @@ export default async function PaginaCliente({ params, searchParams }: Props) {
   const { nuevo, guardado } = await searchParams;
   const [cliente, permisos] = await Promise.all([obtenerCliente(id), permisosActuales()]);
   if (!cliente) notFound();
-  const mismoTelefono = cliente.telefono ? await clientesConTelefono(cliente.telefono, id) : [];
+  const verCobros = permisos.has("cobros.ver");
+  const [mismoTelefono, saldo, pendientes, cobros] = await Promise.all([
+    cliente.telefono ? clientesConTelefono(cliente.telefono, id) : Promise.resolve([]),
+    verCobros ? saldoDeCliente(id) : Promise.resolve(null),
+    verCobros ? pedidosPendientes(id) : Promise.resolve([]),
+    verCobros ? listarCobros({ clienteId: id, limite: 5 }) : Promise.resolve([]),
+  ]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -87,6 +96,14 @@ export default async function PaginaCliente({ params, searchParams }: Props) {
                 : null
             }
           />
+          <Dato
+            titulo="Se cobra"
+            valor={
+              cliente.entregas_por_ciclo && cliente.entregas_por_ciclo > 1
+                ? `Cada ${cliente.entregas_por_ciclo} entregas`
+                : null
+            }
+          />
           <Dato titulo="Dirección" valor={cliente.direccion} />
           <Dato
             titulo="Ubicación"
@@ -116,6 +133,72 @@ export default async function PaginaCliente({ params, searchParams }: Props) {
           <Dato titulo="Notas" valor={cliente.notas} />
         </dl>
       </div>
+
+      {verCobros ? (
+        <section className="space-y-3 rounded-xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-medium">Cuenta</h2>
+              <p className="text-sm text-stone-600">
+                {saldo
+                  ? textoSituacion(
+                      situacionCobro(
+                        saldo.saldo,
+                        saldo.pedidos_pendientes,
+                        saldo.entregas_por_ciclo,
+                      ),
+                    )
+                  : "Sin pedidos cerrados ni cobros todavía."}
+              </p>
+            </div>
+            {permisos.has("cobros.registrar") ? (
+              <Link
+                href={`/cobros/nuevo?cliente=${id}`}
+                className="rounded-lg bg-marca-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-marca-800"
+              >
+                Registrar cobro
+              </Link>
+            ) : null}
+          </div>
+          {pendientes.length > 0 ? (
+            <ul className="divide-y divide-stone-100 text-sm">
+              {pendientes.map((p) => (
+                <li key={p.pedido_id} className="flex justify-between gap-3 py-1.5">
+                  <Link href={`/pedidos/${p.pedido_id}`} className="hover:underline">
+                    {p.numero} · {formatearFecha(p.fecha_entrega)}
+                  </Link>
+                  <span className="tabular-nums">
+                    {formatearGs(p.pendiente)}
+                    {p.cubierto > 0 ? (
+                      <span className="text-stone-500"> de {formatearGs(p.total)}</span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {cobros.length > 0 ? (
+            <div>
+              <h3 className="text-sm text-stone-500">Últimos cobros</h3>
+              <ul className="divide-y divide-stone-100 text-sm">
+                {cobros.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/cobros/${c.id}`}
+                      className="flex justify-between gap-3 py-1.5 hover:underline"
+                    >
+                      <span className={c.estado === "anulado" ? "line-through" : ""}>
+                        {formatearFecha(c.fecha)} · {MEDIOS[c.medio]}
+                      </span>
+                      <span className="tabular-nums">{formatearGs(c.monto)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {cliente.activo ? (
         permisos.has("clientes.desactivar") ? (

@@ -38,6 +38,12 @@ export async function crearCliente(
     p_datos: resultado.data,
   });
   if (error || !id) return { error: mensajeBase(error?.message ?? "") };
+  if (resultado.data.entregas_por_ciclo !== null) {
+    await supabase
+      .from("clientes")
+      .update({ entregas_por_ciclo: resultado.data.entregas_por_ciclo })
+      .eq("id", id);
+  }
 
   revalidatePath("/clientes");
   redirect(`/clientes/${id}?nuevo=1`);
