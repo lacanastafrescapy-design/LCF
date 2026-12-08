@@ -7,6 +7,9 @@ import { z } from "zod";
 import { clienteSupabase } from "@/lib/supabase/servidor";
 import { verificarPermiso } from "@/lib/sesion";
 import { esquemaPedido } from "./validation";
+import { NOTA_PEDIDO_FIJO, PRODUCTO_PRESUPUESTO, claveFija } from "./fijos";
+import { empresasFijasDelDia } from "./queries";
+import { esFechaOperacionValida, hoyEnParaguay } from "@/lib/fechas";
 import {
   INSTRUCCION_FOTO,
   MODELO_FOTO,
@@ -177,4 +180,63 @@ export async function leerFotoPedido(datos: FormData): Promise<LecturaFoto> {
     console.error("leerFotoPedido", e);
     return { error: "No pude leer la foto ahora. Probá de nuevo o pegá el texto a mano." };
   }
+}
+
+export type ResultadoFijos = { creados?: number; error?: string };
+
+/**
+ * Crea los pedidos fijos de las empresas para una fecha de entrega: un renglón
+ * "Pedido por presupuesto" con el monto de cada empresa. No duplica: saltea las que ya tienen
+ * pedido ese día y usa una clave fija por empresa y fecha.
+ */
+export async function crearPedidosFijos(fecha: string): Promise<ResultadoFijos> {
+  const acceso = await verificarPermiso("pedidos.crear");
+  if ("error" in acceso) return acceso;
+  if (!esFechaOperacionValida(fecha) || fecha < hoyEnParaguay())
+    return { error: "Elegí una fecha de entrega de hoy en adelante." };
+
+  const supabase = await clienteSupabase();
+  const empresas = (await empresasFijasDelDia(fecha)).filter((e) => !e.pedido);
+  if (empresas.length === 0) return { creados: 0 };
+
+  const { data: existente, error: errorProducto } = await supabase
+    .from("productos")
+    .select("id")
+    .eq("nombre", PRODUCTO_PRESUPUESTO.nombre)
+    .eq("unidad", PRODUCTO_PRESUPUESTO.unidad)
+    .limit(1)
+    .maybeSingle();
+  if (errorProducto) return { error: "No se pudo leer el catálogo. Probá de nuevo." };
+  let producto = existente?.id as string | undefined;
+  if (!producto) {
+    const { data, error } = await supabase.rpc("crear_producto", {
+      p_clave: await claveFija("producto", PRODUCTO_PRESUPUESTO.nombre),
+      p_datos: PRODUCTO_PRESUPUESTO,
+    });
+    if (error || !data) return { error: mensajeBase(error?.message ?? "") };
+    producto = data as string;
+  }
+
+  let creados = 0;
+  for (const e of empresas) {
+    const { error } = await supabase.rpc("crear_pedido", {
+      p_clave: await claveFija(e.id, fecha),
+      p_datos: {
+        cliente_id: e.id,
+        fecha_entrega: fecha,
+        envio: 0,
+        notas: NOTA_PEDIDO_FIJO,
+        renglones: [{ producto_id: producto, cantidad: 1, precio_unitario: e.presupuesto_fijo }],
+      },
+    });
+    if (error) {
+      revalidatePath("/pedidos");
+      return { creados, error: `${e.nombre}: ${mensajeBase(error.message)}` };
+    }
+    creados++;
+  }
+  revalidatePath("/pedidos");
+  revalidatePath("/pedidos/fijos");
+  revalidatePath("/");
+  return { creados };
 }

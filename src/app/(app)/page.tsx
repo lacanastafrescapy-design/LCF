@@ -19,6 +19,7 @@ import {
   resumenVentas,
   sumarDias,
 } from "@/modules/inicio/rules";
+import { empresasFijasDelDia } from "@/modules/pedidos/queries";
 import { BotonWhatsApp } from "@/modules/clientes/components/BotonWhatsApp";
 
 export default async function Inicio() {
@@ -54,6 +55,10 @@ export default async function Inicio() {
     ajustes.hora_corte,
     ajustes.dias_reparto,
   );
+
+  const fijosSinCrear = permisos.has("pedidos.crear")
+    ? (await empresasFijasDelDia(proximoReparto).catch(() => [])).filter((e) => !e.pedido)
+    : [];
 
   const paraHoy = datos.pendientes.filter((p) => p.fecha_entrega <= hoy);
   const paraManana = datos.pendientes.filter((p) => p.fecha_entrega === manana);
@@ -109,6 +114,24 @@ export default async function Inicio() {
             </span>
           </span>
           <span className="text-sm font-medium text-marca-700">Ver lista →</span>
+        </Link>
+      ) : null}
+
+      {fijosSinCrear.length > 0 ? (
+        <Link
+          href={`/pedidos/fijos?fecha=${proximoReparto}`}
+          className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 shadow-sm ring-1 ring-amber-300"
+        >
+          <span>
+            <span className="block font-medium">
+              🏢 {fijosSinCrear.length} empresa{fijosSinCrear.length === 1 ? "" : "s"} sin pedido
+              para el {formatearFechaConDia(proximoReparto)}
+            </span>
+            <span className="block text-sm text-stone-600">
+              {fijosSinCrear.map((e) => e.nombre).join(", ")}
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-medium text-marca-700">Crear →</span>
         </Link>
       ) : null}
 

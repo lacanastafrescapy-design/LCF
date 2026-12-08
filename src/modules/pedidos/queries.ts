@@ -1,6 +1,7 @@
 import "server-only";
 import { clienteSupabase } from "@/lib/supabase/servidor";
 import type { EstadoPedido } from "./rules";
+import { empresasDelDia } from "./fijos";
 
 export type RenglonPedido = {
   id: string;
@@ -157,4 +158,41 @@ export async function opcionesFormulario() {
       (productos.data ?? []) as { id: string; nombre: string; unidad: string; precio: number }[]
     ).map((p) => ({ ...p, precio: Number(p.precio) })),
   };
+}
+
+/** Empresas con presupuesto fijo que reciben en esa fecha, y si ya tienen pedido ese día. */
+export async function empresasFijasDelDia(fecha: string) {
+  const supabase = await clienteSupabase();
+  const [clientes, pedidos] = await Promise.all([
+    supabase
+      .from("clientes")
+      .select("id, nombre, presupuesto_fijo, dias_pedido, activo")
+      .not("presupuesto_fijo", "is", null)
+      .eq("activo", true)
+      .limit(300),
+    supabase
+      .from("pedidos")
+      .select("id, numero, cliente_id, total")
+      .eq("fecha_entrega", fecha)
+      .neq("estado", "anulado")
+      .limit(500),
+  ]);
+  if (clientes.error) throw new Error(`No se pudo leer las empresas: ${clientes.error.message}`);
+  if (pedidos.error) throw new Error(`No se pudo leer los pedidos: ${pedidos.error.message}`);
+  const porCliente = new Map(
+    (pedidos.data ?? []).map((p) => [
+      p.cliente_id as string,
+      { id: p.id as string, numero: p.numero as string, total: Number(p.total) },
+    ]),
+  );
+  return empresasDelDia(
+    (clientes.data ?? []).map((c) => ({
+      id: c.id as string,
+      nombre: c.nombre as string,
+      presupuesto_fijo: c.presupuesto_fijo === null ? null : Number(c.presupuesto_fijo),
+      dias_pedido: ((c.dias_pedido as number[] | null) ?? []).map(Number),
+      activo: Boolean(c.activo),
+    })),
+    fecha,
+  ).map((c) => ({ ...c, pedido: porCliente.get(c.id) ?? null }));
 }

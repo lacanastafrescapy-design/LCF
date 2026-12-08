@@ -35,6 +35,12 @@ export default async function PaginaPedidos() {
           >
             Enviar detalles
           </Link>
+          <Link
+            href="/pedidos/fijos"
+            className="rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-stone-50"
+          >
+            Empresas
+          </Link>
           {permisos.has("pedidos.cerrar") ? (
             <Link
               href="/pedidos/resultado"
