@@ -16,15 +16,15 @@ export type UsuarioActual = {
  */
 export const usuarioActual = cache(async (): Promise<UsuarioActual | null> => {
   const supabase = await clienteSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // Firma verificada localmente (sin viaje a Supabase Auth); el perfil activo se confirma en la base.
+  const { data: sesion } = await supabase.auth.getClaims();
+  const id = sesion?.claims.sub;
+  if (!id) return null;
 
   const { data, error } = await supabase
     .from("usuarios")
     .select("id, email, nombre, rol, activo")
-    .eq("id", user.id)
+    .eq("id", id)
     .maybeSingle();
   if (error || !data || !data.activo) return null;
   return { id: data.id, email: data.email, nombre: data.nombre, rol: data.rol };

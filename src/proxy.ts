@@ -29,9 +29,10 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims verifica la firma de la sesión en el servidor de la app (sin viajar a Supabase en
+  // cada pantalla) y la renueva si está por vencer.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims.sub;
 
   if (!user && !esRutaPublica(ruta)) {
     const destino = new URL("/login", request.url);

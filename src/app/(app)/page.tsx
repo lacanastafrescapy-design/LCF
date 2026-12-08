@@ -25,13 +25,16 @@ export default async function Inicio() {
   const desdeMes = inicioMes(hoy);
   const desdeSemana = inicioSemana(hoy);
   const desdeVentas = desdeSemana < desdeMes ? desdeSemana : desdeMes;
-  const [usuario, permisos, datos, ajustes] = await Promise.all([
+  // Todo en paralelo. Los saldos se piden igual y RLS los deja vacíos a quien no puede verlos;
+  // solo se muestran con el permiso.
+  const [usuario, permisos, datos, ajustes, todosLosSaldos] = await Promise.all([
     exigirUsuario(),
     permisosActuales(),
     datosInicio(hoy, desdeVentas, desdeMes, manana),
     obtenerAjustes(),
+    listarSaldos().catch(() => null),
   ]);
-  const saldos = permisos.has("cobros.ver") ? await listarSaldos() : null;
+  const saldos = permisos.has("cobros.ver") ? todosLosSaldos : null;
   const aCobrar = (saldos ?? []).filter(
     (s) => situacionCobro(s.saldo, s.pedidos_pendientes, s.entregas_por_ciclo).tipo === "cobrar",
   );

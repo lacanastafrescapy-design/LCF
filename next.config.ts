@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Las imágenes son el logo, ya chico: se sirven tal cual desde Cloudflare, sin pasar por la app.
+  images: { unoptimized: true },
   // Fotos de comprobantes (el celular las achica antes; el tope del archivo es 5 MB).
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
