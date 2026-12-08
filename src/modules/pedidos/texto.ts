@@ -1,7 +1,8 @@
 /**
  * Lee un pedido escrito como llega por WhatsApp ("3 zanahorias", "1/2 cebolla blanca",
  * "Banana 12 unid") y lo convierte en renglones del catálogo. No adivina: lo que no
- * reconoce lo devuelve aparte para cargarlo a mano, y lo dudoso queda marcado.
+ * está en el catálogo vuelve como producto nuevo (nombre y cantidad, sin precio) y lo
+ * dudoso queda marcado.
  */
 
 export type ProductoCatalogo = { id: string; nombre: string; unidad: string };
@@ -14,9 +15,13 @@ export type RenglonLeido = {
   dudoso: boolean;
 };
 
+/** Renglón que no está en el catálogo: se copia igual para ponerle el precio después. */
+export type RenglonNuevo = { nombre: string; cantidad: number; unidad: string; linea: string };
+
 export type PedidoLeido = {
   cliente: string | null;
   renglones: RenglonLeido[];
+  nuevos: RenglonNuevo[];
   sinReconocer: string[];
 };
 
@@ -173,11 +178,30 @@ function convertir(cantidad: number | null, unidad: string | null, unidadProduct
   return { cantidad: q, convertido: true };
 }
 
+/** Nombre para un producto nuevo: las palabras de la línea tal como se escribieron. */
+function nombreNuevo(linea: string, resto: string[]): string {
+  // Del primer al último término que no es cantidad ni unidad ("Queso de cabra").
+  const quedan = new Set(resto);
+  const tokens = linea.split(/\s+/);
+  const sirve = tokens.map((w) => palabras(w).some((p) => quedan.has(p)));
+  const desde = sirve.indexOf(true);
+  const hasta = sirve.lastIndexOf(true);
+  if (desde < 0) return "";
+  const nombre = tokens
+    .slice(desde, hasta + 1)
+    .join(" ")
+    .replace(/[.,;:]+$/, "")
+    .trim()
+    .slice(0, 80);
+  return nombre ? nombre[0]!.toUpperCase() + nombre.slice(1) : "";
+}
+
 const redondear = (n: number) => Math.round(n * 1000) / 1000;
 
 export function leerPedido(texto: string, catalogo: readonly ProductoCatalogo[]): PedidoLeido {
   let cliente: string | null = null;
   const renglones: RenglonLeido[] = [];
+  const nuevos: RenglonNuevo[] = [];
   const sinReconocer: string[] = [];
 
   for (const cruda of texto.split(/\r?\n/)) {
@@ -201,7 +225,10 @@ export function leerPedido(texto: string, catalogo: readonly ProductoCatalogo[])
     const { cantidad, unidad, resto } = cantidadYUnidad(palabras(linea));
     const hallado = resto.length > 0 ? buscarProducto(resto, catalogo) : null;
     if (!hallado) {
-      sinReconocer.push(linea);
+      const nombre = nombreNuevo(linea, resto);
+      const q = redondear(cantidad ?? 1);
+      if (nombre && q > 0) nuevos.push({ nombre, cantidad: q, unidad: unidad ?? "unidad", linea });
+      else sinReconocer.push(linea);
       continue;
     }
     const c = convertir(cantidad, unidad, hallado.producto.unidad);
@@ -217,7 +244,7 @@ export function leerPedido(texto: string, catalogo: readonly ProductoCatalogo[])
       dudoso: !hallado.completo || c.convertido,
     });
   }
-  return { cliente, renglones, sinReconocer };
+  return { cliente, renglones, nuevos, sinReconocer };
 }
 
 /** Cliente cuyo nombre comparte más palabras con el encabezado; null si no hay o empata. */
