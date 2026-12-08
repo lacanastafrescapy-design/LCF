@@ -9,6 +9,8 @@ let duenio: string;
 let ventas: string;
 let administracion: string;
 let producto: string;
+/** Entrega de los pedidos de prueba: hoy según la base (una fecha fija vence y rompe la prueba). */
+let ENTREGA: string;
 
 async function rpc<T = unknown>(usuario: string, fn: (tx: postgres.TransactionSql) => Promise<T>) {
   return comoUsuario(sql, usuario, fn);
@@ -21,10 +23,6 @@ async function nuevoCliente(nombre: string) {
     return f!.id as string;
   });
 }
-
-// Fechas de entrega fijas en el futuro: la base no acepta entregas anteriores a hoy.
-const ENTREGA = "2099-01-05";
-const ENTREGA_LUEGO = "2099-01-09";
 
 /** Pedido de una sola línea por `monto` (cantidad 1), entregado y con precios cerrados. */
 async function pedidoCerrado(cliente: string, monto: number, entrega: string) {
@@ -64,6 +62,8 @@ beforeAll(async () => {
   duenio = await crearUsuario(sql, "duenio");
   ventas = await crearUsuario(sql, "ventas");
   administracion = await crearUsuario(sql, "administracion");
+  const [h] = await sql`select lcf.hoy()::text as hoy`;
+  ENTREGA = h!.hoy as string;
   producto = await rpc(duenio, async (tx) => {
     const [f] =
       await tx`select public.crear_producto(${randomUUID()}, ${tx.json({ nombre: "Canasta Prueba", unidad: "unidad", precio: 1000 })}) as id`;
@@ -244,7 +244,7 @@ describe("saldos y cobranza por pedido", () => {
       (tx) =>
         tx`select public.crear_pedido(${randomUUID()}, ${tx.json({
           cliente_id: c,
-          fecha_entrega: ENTREGA_LUEGO,
+          fecha_entrega: "2026-12-11",
           envio: 0,
           renglones: [{ producto_id: producto, cantidad: 1, precio_unitario: 99000 }],
         })})`,

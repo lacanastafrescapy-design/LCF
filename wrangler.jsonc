@@ -14,6 +14,9 @@
       "service": "lcf",
     },
   ],
+  // La base (Supabase) está en AWS us-east-2 (Ohio). Cada pantalla hace varias consultas,
+  // así que la app corre al lado de la base: el viaje lento es uno solo (celular ↔ app).
+  "placement": { "region": "aws:us-east-2" },
   // IA gratuita de Cloudflare: lee las fotos de pedidos (cupo diario gratis, sin tarjeta).
   "ai": { "binding": "AI" },
   "observability": { "enabled": true },
