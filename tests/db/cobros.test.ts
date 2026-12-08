@@ -22,6 +22,10 @@ async function nuevoCliente(nombre: string) {
   });
 }
 
+// Fechas de entrega fijas en el futuro: la base no acepta entregas anteriores a hoy.
+const ENTREGA = "2099-01-05";
+const ENTREGA_LUEGO = "2099-01-09";
+
 /** Pedido de una sola línea por `monto` (cantidad 1), entregado y con precios cerrados. */
 async function pedidoCerrado(cliente: string, monto: number, entrega: string) {
   return rpc(duenio, async (tx) => {
@@ -74,7 +78,7 @@ afterAll(async () => {
 describe("registrar cobro", () => {
   it("numera, guarda y descuenta del saldo", async () => {
     const c = await nuevoCliente("Cliente Cobro Uno");
-    await pedidoCerrado(c, 74000, "2026-12-07");
+    await pedidoCerrado(c, 74000, ENTREGA);
     const id = await cobrar(duenio, {
       cliente_id: c,
       monto: 50000,
@@ -205,7 +209,7 @@ describe("transferencias y comprobantes", () => {
 describe("anular cobro", () => {
   it("con motivo; vuelve a sumar al saldo y libera el número de operación", async () => {
     const c = await nuevoCliente("Cliente Anula");
-    await pedidoCerrado(c, 30000, "2026-12-07");
+    await pedidoCerrado(c, 30000, ENTREGA);
     const id = await cobrar(duenio, { cliente_id: c, monto: 30000, referencia: "R-9" });
     expect((await saldo(c))!.saldo).toBe("0");
     await expect(
@@ -232,15 +236,15 @@ describe("anular cobro", () => {
 describe("saldos y cobranza por pedido", () => {
   it("cubre del pedido más viejo al más nuevo y solo cuenta pedidos cerrados", async () => {
     const c = await nuevoCliente("Cliente Orden");
-    const viejo = await pedidoCerrado(c, 10000, "2026-12-07");
-    const nuevo = await pedidoCerrado(c, 20000, "2026-12-07"); // misma fecha: decide el número
+    const viejo = await pedidoCerrado(c, 10000, ENTREGA);
+    const nuevo = await pedidoCerrado(c, 20000, ENTREGA); // misma fecha: decide el número
     // Pedido sin cerrar: no es deuda todavía.
     await rpc(
       duenio,
       (tx) =>
         tx`select public.crear_pedido(${randomUUID()}, ${tx.json({
           cliente_id: c,
-          fecha_entrega: "2026-12-11",
+          fecha_entrega: ENTREGA_LUEGO,
           envio: 0,
           renglones: [{ producto_id: producto, cantidad: 1, precio_unitario: 99000 }],
         })})`,
@@ -265,7 +269,7 @@ describe("saldos y cobranza por pedido", () => {
 
   it("un pedido reabierto deja de contar", async () => {
     const c = await nuevoCliente("Cliente Reabre");
-    const id = await pedidoCerrado(c, 10000, "2026-12-07");
+    const id = await pedidoCerrado(c, 10000, ENTREGA);
     expect((await saldo(c))!.saldo).toBe("10000");
     await rpc(duenio, (tx) => tx`select public.reabrir_pedido(${id}, ${"Corrijo un precio"})`);
     expect(await saldo(c)).toBeUndefined();
@@ -279,7 +283,7 @@ describe("saldos y cobranza por pedido", () => {
 
   it("un pago de más queda como saldo a favor", async () => {
     const c = await nuevoCliente("Cliente A Favor");
-    await pedidoCerrado(c, 10000, "2026-12-07");
+    await pedidoCerrado(c, 10000, ENTREGA);
     await cobrar(duenio, { cliente_id: c, monto: 12000, medio: "efectivo" });
     expect(await saldo(c)).toMatchObject({ saldo: "-2000", pedidos_pendientes: 0 });
   });
