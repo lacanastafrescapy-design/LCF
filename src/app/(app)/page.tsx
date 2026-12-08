@@ -27,18 +27,22 @@ export default async function Inicio() {
   const desdeMes = inicioMes(hoy);
   const desdeSemana = inicioSemana(hoy);
   const desdeVentas = desdeSemana < desdeMes ? desdeSemana : desdeMes;
-  const [usuario, permisos, datos, ajustes] = await Promise.all([
-    exigirUsuario(),
-    permisosActuales(),
-    datosInicio(hoy, desdeVentas, desdeMes, manana),
-    obtenerAjustes(),
-  ]);
+  // Todo en paralelo. Los saldos se piden igual y RLS los deja vacíos a quien no puede verlos;
+  // solo se muestran con el permiso.
+  const [usuario, permisos, datos, ajustes, todosLosSaldos, todosLosEgresos, todaLaCuentaProv] =
+    await Promise.all([
+      exigirUsuario(),
+      permisosActuales(),
+      datosInicio(hoy, desdeVentas, desdeMes, manana),
+      obtenerAjustes(),
+      listarSaldos().catch(() => null),
+      listarEgresos({ desde: desdeMes }).catch(() => null),
+      cuentaProveedores().catch(() => null),
+    ]);
+  const saldos = permisos.has("cobros.ver") ? todosLosSaldos : null;
   const verGastos = permisos.has("gastos.ver");
-  const [saldos, egresos, cuentaProv] = await Promise.all([
-    permisos.has("cobros.ver") ? listarSaldos() : Promise.resolve(null),
-    verGastos ? listarEgresos({ desde: desdeMes }) : Promise.resolve([]),
-    verGastos ? cuentaProveedores() : Promise.resolve(null),
-  ]);
+  const egresos = verGastos ? (todosLosEgresos ?? []) : [];
+  const cuentaProv = verGastos ? todaLaCuentaProv : null;
   const aCobrar = (saldos ?? []).filter(
     (s) => situacionCobro(s.saldo, s.pedidos_pendientes, s.entregas_por_ciclo).tipo === "cobrar",
   );
