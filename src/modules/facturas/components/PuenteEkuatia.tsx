@@ -42,6 +42,8 @@ type Props = {
   clientes: ClienteRuc[];
   hoy: string;
   googleClientId: string;
+  /** CDC de facturas ya guardadas hace poco: el marcador no las vuelve a tomar. */
+  cdcsGuardados: string[];
 };
 
 function avisarAlMarcador(mensaje: Record<string, unknown>) {
@@ -57,7 +59,7 @@ export function PuenteEkuatia(props: Props) {
       {props.modo === "llenar" ? (
         <Elegir {...props} />
       ) : (
-        <Guardar googleClientId={props.googleClientId} />
+        <Guardar googleClientId={props.googleClientId} cdcs={props.cdcsGuardados} />
       )}
     </div>
   );
@@ -218,7 +220,7 @@ type Estado =
   | { paso: "hecho"; nombre: string; enlace: string | null; aviso?: string }
   | { paso: "error"; factura: Emitida; pdf: Blob; error: string };
 
-function Guardar({ googleClientId }: { googleClientId: string }) {
+function Guardar({ googleClientId, cdcs }: { googleClientId: string; cdcs: string[] }) {
   const [estado, setEstado] = useState<Estado>({ paso: "esperando" });
   const recibido = useRef(false);
 
@@ -232,13 +234,13 @@ function Guardar({ googleClientId }: { googleClientId: string }) {
     }
     window.addEventListener("message", alRecibir);
     const t = setInterval(() => {
-      if (!recibido.current) avisarAlMarcador({ lcf: "hola" });
+      if (!recibido.current) avisarAlMarcador({ lcf: "hola", cdcs });
     }, 400);
     return () => {
       window.removeEventListener("message", alRecibir);
       clearInterval(t);
     };
-  }, []);
+  }, [cdcs]);
 
   async function guardar(factura: Emitida, pdf: Blob) {
     setEstado({ paso: "guardando", factura, texto: "Guardando en la app…" });
@@ -257,6 +259,16 @@ function Guardar({ googleClientId }: { googleClientId: string }) {
       avisarAlMarcador({ lcf: "guardada", ok: false, error: r.error });
       return;
     }
+    if (r.yaEstaba && r.driveId) {
+      setEstado({
+        paso: "hecho",
+        nombre: r.nombre,
+        enlace: `https://drive.google.com/file/d/${r.driveId}/view`,
+        aviso: "Esta factura ya estaba guardada en Drive; no se subió de nuevo.",
+      });
+      avisarAlMarcador({ lcf: "guardada", ok: true, nombre: r.nombre });
+      return;
+    }
     if (!googleClientId) {
       setEstado({
         paso: "hecho",
@@ -270,7 +282,8 @@ function Guardar({ googleClientId }: { googleClientId: string }) {
     setEstado({ paso: "guardando", factura, texto: "Subiendo a Google Drive…" });
     try {
       const archivo = await subirPdfADrive(googleClientId, pdf, r.nombre);
-      await marcarFacturaEnDrive(r.id, archivo.id);
+      const m = await marcarFacturaEnDrive(r.id, archivo.id);
+      if (m.error) throw new Error(m.error);
       setEstado({ paso: "hecho", nombre: r.nombre, enlace: archivo.enlace });
       avisarAlMarcador({ lcf: "guardada", ok: true, nombre: r.nombre });
     } catch (e) {

@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
+import { ORIGEN_APP } from "@/lib/config-publica";
 import { codigoMarcador } from "@/modules/facturas/ekuatia/marcador";
 import { EnlaceMarcador } from "@/modules/facturas/components/EnlaceMarcador";
 
 export const metadata: Metadata = { title: "Marcador LCF Facturar" };
 
 /** Cómo instalar el marcador que llena e-Kuatia'i y guarda el PDF en Drive. */
-export default async function PaginaMarcador() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "lcf.lacanastafresca-py.workers.dev";
-  const protocolo = host.startsWith("localhost") ? "http" : "https";
-  const codigo = codigoMarcador(`${protocolo}://${host}`);
+export default function PaginaMarcador() {
+  const codigo = codigoMarcador(
+    process.env.NODE_ENV === "development" ? "http://localhost:3000" : ORIGEN_APP,
+  );
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <Link href="/facturas" className="text-sm text-stone-500 hover:underline">

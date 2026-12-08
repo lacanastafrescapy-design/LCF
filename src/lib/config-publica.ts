@@ -14,3 +14,6 @@ export const SUPABASE_PUBLICO = {
  * Vacío = todavía no se configuró; la factura se guarda igual en la app.
  */
 export const GOOGLE_CLIENT_ID = "";
+
+/** Dirección pública de la app: el marcador "LCF Facturar" solo le habla a este origen. */
+export const ORIGEN_APP = "https://lcf.lacanastafresca-py.workers.dev";

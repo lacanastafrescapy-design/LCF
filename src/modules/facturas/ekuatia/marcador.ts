@@ -32,7 +32,14 @@ const FUENTE = String.raw`
     d.textContent = t;
   };
   if (location.origin !== E) { alert("Abrí e-Kuatia'i (ekuatia.set.gov.py) y tocá LCF Facturar ahí."); return; }
-  const guardado = () => { try { return JSON.parse(sessionStorage.getItem("lcf-factura") || "null"); } catch (e) { return null; } };
+  const guardado = () => {
+    try {
+      const g = JSON.parse(sessionStorage.getItem("lcf-factura") || "null");
+      if (g && Date.now() - g.desde < 60 * 60 * 1000) return g;
+    } catch (e) {}
+    sessionStorage.removeItem("lcf-factura");
+    return null;
+  };
   const ventana = (modo) => {
     const w = window.open(APP + "/facturas/ekuatia?modo=" + modo, "lcf-ekuatia", "width=520,height=760");
     if (!w) aviso("Chrome bloqueó la ventana de La Canasta Fresca. Permití las ventanas emergentes para este sitio y tocá de nuevo.", true);
@@ -104,7 +111,7 @@ const FUENTE = String.raw`
       elegir("row.selectedTipoPago", (o) => o.valor === "Transferencia");
       await espera(300);
       const total = [...document.querySelectorAll('[ng-model="row.dTotOpeItemModel"]')].reduce((s, x) => s + Number(x.value || 0), 0);
-      sessionStorage.setItem("lcf-factura", JSON.stringify({ ...f, receptor, desde: Date.now() }));
+      sessionStorage.setItem("lcf-factura", JSON.stringify({ pedido_id: f.pedido_id, cliente_id: f.cliente_id, ruc: f.ruc, total: f.total, receptor, desde: Date.now() }));
       if (total !== f.total) {
         aviso("Ojo: e-Kuatia'i suma " + total.toLocaleString("es-PY") + " y el pedido es " + f.total.toLocaleString("es-PY") + ". Revisá antes de emitir.", true);
       } else {
@@ -123,16 +130,22 @@ const FUENTE = String.raw`
     location.href = E + "/ekuatiai/consulta";
     return;
   }
+  const w = ventana("guardar");
+  if (!w) return;
   aviso("Busco la factura de " + f.receptor + "…");
+  const { cdcs } = await escuchar(w, "hola");
   const boton = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Consultar");
   if (boton) { boton.click(); await espera(2500); }
   const hoy = new Date().toLocaleDateString("es-PY", { timeZone: "America/Asuncion", day: "2-digit", month: "2-digit", year: "numeric" });
   const filas = [...document.querySelectorAll("table tr")].slice(1).map((tr) => ({ tr, c: [...tr.querySelectorAll("td")].map((td) => td.textContent.trim()) }));
   const montoDe = (t) => Number(String(t).replace(/[^0-9]/g, ""));
-  const fila = filas.find((x) => x.c.indexOf(f.ruc) >= 0 && x.c.some((t) => /^\d{44}$/.test(t)) && x.c.some((t) => /Aprobado/i.test(t)) && x.c.some((t) => t.indexOf("PYG") === 0 && montoDe(t) === f.total) && x.c.indexOf(hoy) >= 0);
-  if (!fila) { aviso("No encontré una factura aprobada de hoy para " + f.receptor + " por Gs. " + f.total.toLocaleString("es-PY") + ". Si recién la emitiste, esperá un minuto y tocá de nuevo.", true); return; }
+  const numeroDe = (x) => x.c.find((t) => /^\d{3}-\d{3}-\d{7}$/.test(t)) || "";
+  const fila = filas
+    .filter((x) => x.c.indexOf(f.ruc) >= 0 && x.c.some((t) => /^\d{44}$/.test(t) && (cdcs || []).indexOf(t) < 0) && x.c.some((t) => /Aprobado/i.test(t)) && x.c.some((t) => t.indexOf("PYG") === 0 && montoDe(t) === f.total) && x.c.indexOf(hoy) >= 0)
+    .sort((a, b) => (numeroDe(a) < numeroDe(b) ? 1 : -1))[0];
+  if (!fila) { w.close(); aviso("No encontré una factura aprobada de hoy para " + f.receptor + " por Gs. " + f.total.toLocaleString("es-PY") + ". Si recién la emitiste, esperá un minuto y tocá de nuevo.", true); return; }
   const cdc = fila.c.find((t) => /^\d{44}$/.test(t));
-  const numero = fila.c.find((t) => /^\d{3}-\d{3}-\d{7}$/.test(t));
+  const numero = numeroDe(fila);
   const crear = URL.createObjectURL;
   const abrir = window.open;
   let pdf = null;
@@ -145,14 +158,11 @@ const FUENTE = String.raw`
     URL.createObjectURL = crear;
     window.open = abrir;
   }
-  if (!pdf) { aviso("No pude bajar el PDF de la factura " + numero + ". Probá de nuevo.", true); return; }
-  const w = ventana("guardar");
-  if (!w) return;
-  aviso("Guardando la factura " + numero + " en Drive…");
-  await escuchar(w, "hola");
+  if (!pdf) { w.close(); aviso("No pude bajar el PDF de la factura " + numero + ". Probá de nuevo.", true); return; }
+  aviso("Guardando la factura " + numero + "… tocá Guardar en Drive en la ventana de La Canasta Fresca.");
   w.postMessage({ lcf: "emitida", factura: { ...f, numero, cdc, fecha: hoy.split("/").reverse().join("-") }, pdf }, APP);
   const r = await escuchar(w, "guardada");
-  sessionStorage.removeItem("lcf-factura");
+  if (r.ok) sessionStorage.removeItem("lcf-factura");
   aviso(r.ok ? "Guardada: " + r.nombre : "No se pudo guardar: " + r.error, !r.ok);
 })
 `;

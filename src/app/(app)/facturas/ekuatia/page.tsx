@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { permisosActuales } from "@/lib/sesion";
 import { hoyEnParaguay } from "@/lib/fechas";
 import { GOOGLE_CLIENT_ID } from "@/lib/config-publica";
-import { clientesConRuc, pedidosParaFacturar } from "@/modules/facturas/queries";
+import { cdcsRecientes, clientesConRuc, pedidosParaFacturar } from "@/modules/facturas/queries";
 import { itemsFactura, separarRuc } from "@/modules/facturas/rules";
 import { PuenteEkuatia, type OpcionFactura } from "@/modules/facturas/components/PuenteEkuatia";
 
@@ -17,7 +17,11 @@ export default async function PaginaPuenteEkuatia({ searchParams }: Props) {
   if (!permisos.has("facturas.registrar")) {
     return <p className="text-sm text-stone-600">No tenés permiso para guardar facturas.</p>;
   }
-  const [pedidos, clientes] = await Promise.all([pedidosParaFacturar(), clientesConRuc()]);
+  const [pedidos, clientes, cdcs] = await Promise.all([
+    pedidosParaFacturar(),
+    clientesConRuc(),
+    cdcsRecientes(),
+  ]);
   const opciones: OpcionFactura[] = pedidos.map((p) => {
     const ruc = separarRuc(p.cliente.documento);
     return {
@@ -42,6 +46,7 @@ export default async function PaginaPuenteEkuatia({ searchParams }: Props) {
         return ruc ? [{ id: c.id, nombre: c.razon_social ?? c.nombre, alias: c.nombre, ruc }] : [];
       })}
       hoy={hoyEnParaguay()}
+      cdcsGuardados={cdcs}
       googleClientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID}
     />
   );

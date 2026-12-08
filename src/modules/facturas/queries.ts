@@ -159,3 +159,15 @@ export async function clientesConRuc() {
     razon_social: string | null;
   }[];
 }
+
+/** CDC de las facturas guardadas en los últimos días (para no tomar dos veces la misma). */
+export async function cdcsRecientes(): Promise<string[]> {
+  const supabase = await clienteSupabase();
+  const { data } = await supabase
+    .from("facturas")
+    .select("cdc")
+    .not("cdc", "is", null)
+    .order("creado_en", { ascending: false })
+    .limit(200);
+  return (data ?? []).map((f) => f.cdc as string);
+}

@@ -99,7 +99,8 @@ const esquemaEmitida = z.object({
 });
 
 export type ResultadoEmitida =
-  { ok: true; id: string; nombre: string; yaEstaba: boolean } | { ok: false; error: string };
+  | { ok: true; id: string; nombre: string; yaEstaba: boolean; driveId: string | null }
+  | { ok: false; error: string };
 
 /**
  * Guarda una factura recién emitida en e-Kuatia'i (la trae el marcador "LCF Facturar"):
@@ -130,19 +131,38 @@ export async function guardarFacturaEmitida(datos: FormData): Promise<ResultadoE
   const nombre = nombreArchivoFactura(r.data.fecha, r.data.receptor);
   const { data: existente } = await supabase
     .from("facturas")
-    .select("id")
+    .select("id, drive_id")
     .eq("cdc", r.data.cdc)
     .maybeSingle();
-  if (existente) return { ok: true, id: existente.id as string, nombre, yaEstaba: true };
+  if (existente) {
+    return {
+      ok: true,
+      id: existente.id as string,
+      nombre,
+      yaEstaba: true,
+      driveId: (existente.drive_id as string | null) ?? null,
+    };
+  }
+  if (r.data.pedido_id) {
+    const { data: pedido } = await supabase
+      .from("pedidos")
+      .select("total")
+      .eq("id", r.data.pedido_id)
+      .maybeSingle();
+    if (!pedido || Number(pedido.total) !== r.data.monto) {
+      return {
+        ok: false,
+        error: "El total de la factura no coincide con el del pedido. Revisá antes de guardarla.",
+      };
+    }
+  }
 
   const clave = claveDesdeCdc(r.data.cdc);
-  const pdf = `facturas/${clave}.pdf`;
+  const pdf = `facturas/${randomUUID()}.pdf`;
   const { error: errorPdf } = await supabase.storage
     .from("documentos")
     .upload(pdf, archivo, { contentType: "application/pdf", upsert: false });
-  if (errorPdf && !/exists|duplicate/i.test(errorPdf.message)) {
-    return { ok: false, error: "No se pudo subir el PDF. Probá de nuevo." };
-  }
+  if (errorPdf) return { ok: false, error: "No se pudo subir el PDF. Probá de nuevo." };
   const { data: id, error } = await supabase.rpc("registrar_factura", {
     p_clave: clave,
     p_datos: { ...r.data, con_nombre: true, pdf, notas: null },
@@ -150,7 +170,7 @@ export async function guardarFacturaEmitida(datos: FormData): Promise<ResultadoE
   if (error || !id) return { ok: false, error: mensajeBase(error?.message ?? "") };
   revalidatePath("/facturas");
   if (r.data.pedido_id) revalidatePath(`/pedidos/${r.data.pedido_id}`);
-  return { ok: true, id: id as string, nombre, yaEstaba: false };
+  return { ok: true, id: id as string, nombre, yaEstaba: false, driveId: null };
 }
 
 /** UUID fijo a partir del CDC: la misma factura siempre usa la misma clave y el mismo PDF. */
