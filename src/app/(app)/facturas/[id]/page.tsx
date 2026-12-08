@@ -22,8 +22,8 @@ export default async function PaginaFactura({ params, searchParams }: Props) {
   if (!factura) notFound();
   const enlace = factura.pdf ? await enlaceDocumento(factura.pdf) : null;
   const nombre = nombreArchivoFactura(
-    factura.pedido?.fecha_entrega ?? factura.fecha,
-    factura.cliente.nombre,
+    factura.fecha,
+    factura.receptor ?? factura.cliente.razon_social ?? factura.cliente.nombre,
   );
   const anulada = factura.estado === "anulada";
 
