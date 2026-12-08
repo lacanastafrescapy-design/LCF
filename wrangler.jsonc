@@ -14,5 +14,7 @@
       "service": "lcf",
     },
   ],
+  // IA gratuita de Cloudflare: lee las fotos de pedidos (cupo diario gratis, sin tarjeta).
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true },
 }
