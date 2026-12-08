@@ -7,6 +7,14 @@ import { z } from "zod";
 import { clienteSupabase } from "@/lib/supabase/servidor";
 import { verificarPermiso } from "@/lib/sesion";
 import { esquemaPedido } from "./validation";
+import {
+  INSTRUCCION_FOTO,
+  MODELO_FOTO,
+  TOPE_FOTO,
+  limpiarTranscripcion,
+  textoDeRespuesta,
+} from "./foto";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export type EstadoFormulario = { error?: string };
 
@@ -123,4 +131,50 @@ export async function reabrirPedido(
   revalidatePath("/pedidos");
   revalidatePath("/");
   redirect(`/pedidos/${id}`);
+}
+
+export type LecturaFoto = { texto?: string; error?: string };
+
+/** Pasa a texto la foto de un pedido. No guarda nada: el texto vuelve al formulario para revisar. */
+export async function leerFotoPedido(datos: FormData): Promise<LecturaFoto> {
+  const acceso = await verificarPermiso("pedidos.crear");
+  if ("error" in acceso) return acceso;
+  const foto = datos.get("foto");
+  if (!(foto instanceof File) || !foto.type.startsWith("image/"))
+    return { error: "Elegí una foto del pedido." };
+  if (foto.size > TOPE_FOTO) return { error: "La foto es muy pesada. Probá con otra." };
+
+  type IA = { run(modelo: string, entrada: unknown): Promise<unknown> };
+  let ia: IA | undefined;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    ia = (env as unknown as { AI?: IA }).AI;
+  } catch {
+    ia = undefined;
+  }
+  if (!ia) return { error: "La lectura de fotos todavía no está activada. Pegá el texto a mano." };
+
+  const base64 = Buffer.from(await foto.arrayBuffer()).toString("base64");
+  try {
+    const respuesta = await ia.run(MODELO_FOTO, {
+      messages: [
+        { role: "system", content: INSTRUCCION_FOTO },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Transcribí este pedido." },
+            { type: "image_url", image_url: { url: `data:${foto.type};base64,${base64}` } },
+          ],
+        },
+      ],
+      max_tokens: 800,
+      temperature: 0,
+    });
+    const texto = limpiarTranscripcion(textoDeRespuesta(respuesta));
+    if (!texto) return { error: "No pude leer texto en la foto. Probá con una más clara." };
+    return { texto };
+  } catch (e) {
+    console.error("leerFotoPedido", e);
+    return { error: "No pude leer la foto ahora. Probá de nuevo o pegá el texto a mano." };
+  }
 }
