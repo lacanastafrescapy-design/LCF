@@ -61,6 +61,14 @@ export default async function PaginaCompras({ searchParams }: Props) {
             ? ` · faltan ${Math.floor(faltan / 60)} h ${faltan % 60} min`
             : " · ya pasó el corte de hoy"}
         </p>
+        {permisos.has("gastos.registrar") ? (
+          <Link
+            href="/gastos/nuevo?categoria=proveedor"
+            className="mt-2 inline-block text-sm font-medium text-marca-700 hover:underline"
+          >
+            Registrar un pago a Juanca →
+          </Link>
+        ) : null}
       </div>
 
       {proveedorGuardado ? (

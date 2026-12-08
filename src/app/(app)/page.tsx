@@ -6,6 +6,8 @@ import { minutosParaCorte, proximaFechaReparto } from "@/modules/proveedores/rul
 import { exigirUsuario, permisosActuales } from "@/lib/sesion";
 import { datosInicio } from "@/modules/inicio/queries";
 import { listarSaldos } from "@/modules/cobros/queries";
+import { cuentaProveedores, listarEgresos } from "@/modules/gastos/queries";
+import { deudaProveedores, resumenEgresos } from "@/modules/gastos/rules";
 import { situacionCobro } from "@/modules/cobros/rules";
 import {
   DIAS_SIN_PEDIDO,
@@ -27,14 +29,20 @@ export default async function Inicio() {
   const desdeVentas = desdeSemana < desdeMes ? desdeSemana : desdeMes;
   // Todo en paralelo. Los saldos se piden igual y RLS los deja vacíos a quien no puede verlos;
   // solo se muestran con el permiso.
-  const [usuario, permisos, datos, ajustes, todosLosSaldos] = await Promise.all([
-    exigirUsuario(),
-    permisosActuales(),
-    datosInicio(hoy, desdeVentas, desdeMes, manana),
-    obtenerAjustes(),
-    listarSaldos().catch(() => null),
-  ]);
+  const [usuario, permisos, datos, ajustes, todosLosSaldos, todosLosEgresos, todaLaCuentaProv] =
+    await Promise.all([
+      exigirUsuario(),
+      permisosActuales(),
+      datosInicio(hoy, desdeVentas, desdeMes, manana),
+      obtenerAjustes(),
+      listarSaldos().catch(() => null),
+      listarEgresos({ desde: desdeMes }).catch(() => null),
+      cuentaProveedores().catch(() => null),
+    ]);
   const saldos = permisos.has("cobros.ver") ? todosLosSaldos : null;
+  const verGastos = permisos.has("gastos.ver");
+  const egresos = verGastos ? (todosLosEgresos ?? []) : [];
+  const cuentaProv = verGastos ? todaLaCuentaProv : null;
   const aCobrar = (saldos ?? []).filter(
     (s) => situacionCobro(s.saldo, s.pedidos_pendientes, s.entregas_por_ciclo).tipo === "cobrar",
   );
@@ -53,6 +61,9 @@ export default async function Inicio() {
   const ventasSemana = resumenVentas(datos.entregados, desdeSemana);
   const ventasMes = resumenVentas(datos.entregados, desdeMes);
   const gananciaMes = resumenGanancia(datos.entregados, desdeMes);
+  const gastosMes = resumenEgresos(egresos, desdeMes);
+  const resultadoMes = gananciaMes.ganancia - gastosMes.operativos;
+  const deudaJuanca = cuentaProv ? deudaProveedores(cuentaProv.costo, cuentaProv.pagado) : 0;
   const escribir = clientesParaEscribir(datos.actividad, hoy);
   const top = masVendidos(datos.renglones);
   // "La Canasta Fresca" no se corta en "La": si la primera palabra es muy corta, va el nombre entero.
@@ -182,6 +193,45 @@ export default async function Inicio() {
           .
         </p>
       </section>
+
+      {verGastos ? (
+        <section>
+          <h2 className="mb-2 font-medium">Resultado del mes</h2>
+          <div className="grid grid-cols-3 gap-3">
+            <Link
+              href="/gastos"
+              className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200 hover:bg-stone-50"
+            >
+              <p className="text-xs text-stone-500">Gastos</p>
+              <p className="mt-1 font-semibold tabular-nums sm:text-lg">
+                {formatearGs(gastosMes.operativos)}
+              </p>
+              <p className="text-xs text-stone-500">combustible, bolsas…</p>
+            </Link>
+            <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200">
+              <p className="text-xs text-stone-500">Ganancia − gastos</p>
+              <p
+                className={`mt-1 font-semibold tabular-nums sm:text-lg ${resultadoMes < 0 ? "text-red-700" : "text-marca-800"}`}
+              >
+                {formatearGs(resultadoMes)}
+              </p>
+              <p className="text-xs text-stone-500">sin retiros de socio</p>
+            </div>
+            <Link
+              href="/gastos"
+              className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-stone-200 hover:bg-stone-50"
+            >
+              <p className="text-xs text-stone-500">
+                {deudaJuanca >= 0 ? "Falta pagar a Juanca" : "Adelantado a Juanca"}
+              </p>
+              <p className="mt-1 font-semibold tabular-nums sm:text-lg">
+                {formatearGs(Math.abs(deudaJuanca))}
+              </p>
+              <p className="text-xs text-stone-500">según costos cargados</p>
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* A quién escribirle */}
