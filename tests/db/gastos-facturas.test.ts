@@ -55,10 +55,13 @@ beforeAll(async () => {
       await tx`select public.crear_producto(${randomUUID()}, ${tx.json({ nombre: "Producto Prueba", unidad: "kg", precio: 10000 })}) as id`;
     return f!.id as string;
   });
+  // Entrega hoy según la base: una fecha fija vence y rompe la prueba.
+  const [h] = await sql`select lcf.hoy()::text as hoy`;
+  const entrega = h!.hoy as string;
   pedido = await rpc(duenio, async (tx) => {
     const [f] = await tx`select public.crear_pedido(${randomUUID()}, ${tx.json({
       cliente_id: cliente,
-      fecha_entrega: "2026-12-07",
+      fecha_entrega: entrega,
       envio: 0,
       renglones: [{ producto_id: producto, cantidad: 1 }],
     })}) as id`;

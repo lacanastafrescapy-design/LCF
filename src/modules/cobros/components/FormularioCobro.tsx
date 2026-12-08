@@ -50,7 +50,7 @@ export function FormularioCobro({
       return;
     }
     setPreparando(true);
-    const final = await achicarFoto(original);
+    const final = await achicarFoto(original, 1600, "comprobante.jpg");
     if (final !== original && entrada.current) {
       const dt = new DataTransfer();
       dt.items.add(final);

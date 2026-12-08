@@ -4,7 +4,8 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatearGs, interpretarGs } from "@/lib/dinero";
 import { calcularTotales, interpretarCantidad, mostrarCantidad } from "../rules";
-import type { EstadoFormulario } from "../actions";
+import { leerFotoPedido, type EstadoFormulario } from "../actions";
+import { achicarFoto } from "@/lib/fotos";
 import { buscarCliente as clientePorNombre, leerPedido } from "../texto";
 
 type ClienteOpcion = { id: string; nombre: string; zona: string | null; tipo?: string };
@@ -83,6 +84,29 @@ export function FormularioPedido(props: Props) {
   );
 
   const [pegado, setPegado] = useState("");
+  const [foto, setFoto] = useState<{ leyendo: boolean; aviso?: string; error?: string }>({
+    leyendo: false,
+  });
+
+  async function leerFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const original = e.target.files?.[0];
+    e.target.value = "";
+    if (!original) return;
+    setFoto({ leyendo: true });
+    const datos = new FormData();
+    datos.set("foto", await achicarFoto(original, 1600, "pedido.jpg"));
+    const r = await leerFotoPedido(datos).catch(() => ({
+      error: "No pude leer la foto ahora. Probá de nuevo o pegá el texto a mano.",
+      texto: undefined,
+    }));
+    if (r.texto) {
+      setPegado((previo) => (previo.trim() ? `${previo.trim()}\n${r.texto}` : r.texto!));
+      setFoto({
+        leyendo: false,
+        aviso: "Revisá el texto: corregí lo que no se entienda y después tocá Leer pedido.",
+      });
+    } else setFoto({ leyendo: false, error: r.error });
+  }
   const [lectura, setLectura] = useState<{
     leidos: number;
     dudosos: string[];
@@ -132,6 +156,7 @@ export function FormularioPedido(props: Props) {
       cliente: clienteLeido,
     });
     setPegado("");
+    setFoto({ leyendo: false });
   }
 
   const clientesFiltrados = useMemo(() => {
@@ -199,8 +224,28 @@ export function FormularioPedido(props: Props) {
           className="rounded-xl bg-white p-3 ring-1 ring-stone-200"
           open={!lectura && lineas.length === 0}
         >
-          <summary className="cursor-pointer text-sm font-medium">Pegar pedido de WhatsApp</summary>
+          <summary className="cursor-pointer text-sm font-medium">
+            Pegar pedido de WhatsApp o cargar una foto
+          </summary>
           <div className="mt-2 space-y-2">
+            <label
+              className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-marca-600 px-4 py-3 text-sm font-medium text-marca-800 hover:bg-marca-50 ${foto.leyendo ? "pointer-events-none opacity-60" : ""}`}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                onChange={leerFoto}
+                disabled={foto.leyendo}
+                className="sr-only"
+              />
+              {foto.leyendo ? "Leyendo la foto…" : "📷 Cargar foto del pedido"}
+            </label>
+            {foto.aviso ? <p className="text-sm text-sky-900">{foto.aviso}</p> : null}
+            {foto.error ? (
+              <p role="alert" className="text-sm text-naranja-600">
+                {foto.error}
+              </p>
+            ) : null}
             <textarea
               value={pegado}
               onChange={(e) => setPegado(e.target.value)}
@@ -208,7 +253,7 @@ export function FormularioPedido(props: Props) {
               placeholder={
                 "Pedido 01 Nombre del cliente\n3 zanahorias\n1 kg batata\n1/2 cebolla blanca"
               }
-              aria-label="Pedido copiado de WhatsApp"
+              aria-label="Texto del pedido (pegado o leído de la foto)"
               className={estiloCampo}
             />
             <button
