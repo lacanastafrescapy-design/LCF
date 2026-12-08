@@ -28,16 +28,21 @@ export default async function PaginaFacturas({ searchParams }: Props) {
         <h1 className="text-2xl font-semibold tracking-tight">Facturas</h1>
         <p className="text-sm text-stone-600">
           Emitís la factura en el sistema gratuito de la DNIT (e-Kuatia&apos;i) y acá guardás el
-          número y el PDF. Quedan por cliente con el nombre &quot;fecha del pedido + cliente&quot;.
+          número y el PDF. Quedan por cliente con el nombre &quot;DD.MM NOMBRE.pdf&quot;.
         </p>
-        <a
-          href="https://ekuatia.set.gov.py"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm text-marca-700 underline"
-        >
-          Abrir e-Kuatia&apos;i
-        </a>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <a
+            href="https://ekuatia.set.gov.py/ekuatiai/emitir"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-marca-700 underline"
+          >
+            Abrir e-Kuatia&apos;i
+          </a>
+          <Link href="/facturas/marcador" className="text-marca-700 underline">
+            Marcador &quot;LCF Facturar&quot; (llena la factura y guarda el PDF en Drive)
+          </Link>
+        </div>
       </div>
 
       {!clienteId ? (

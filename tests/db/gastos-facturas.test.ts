@@ -196,6 +196,46 @@ describe("facturas", () => {
     ).rejects.toThrow(/ya está cargado/);
   });
 
+  it("e-Kuatia'i: guarda CDC y receptor una sola vez y anota el archivo de Drive", async () => {
+    const cdc = "0".repeat(43) + "1";
+    const id = await factura(duenio, {
+      numero: "001-001-0000400",
+      cliente_id: otroCliente,
+      monto: 230500,
+      cdc,
+      receptor: "CLIENTE FICTICIO SA",
+    });
+    const [f] = await sql`select cdc, receptor, drive_id from facturas where id = ${id}`;
+    expect(f).toMatchObject({ cdc, receptor: "CLIENTE FICTICIO SA", drive_id: null });
+    await expect(
+      factura(duenio, { numero: "001-001-0000401", cliente_id: otroCliente, monto: 1, cdc }),
+    ).rejects.toThrow(/ya está guardada/);
+    await expect(
+      factura(duenio, { numero: "001-001-0000402", cliente_id: otroCliente, monto: 1, cdc: "123" }),
+    ).rejects.toThrow();
+
+    await expect(
+      rpc(ventas, (tx) => tx`select public.marcar_factura_en_drive(${id}, ${"archivoDrive_123"})`),
+    ).rejects.toThrow();
+    await rpc(
+      duenio,
+      (tx) => tx`select public.marcar_factura_en_drive(${id}, ${"archivoDrive_123"})`,
+    );
+    // Repetir con el mismo archivo no falla; con otro, sí.
+    await rpc(
+      duenio,
+      (tx) => tx`select public.marcar_factura_en_drive(${id}, ${"archivoDrive_123"})`,
+    );
+    await expect(
+      rpc(duenio, (tx) => tx`select public.marcar_factura_en_drive(${id}, ${"otroArchivo_456"})`),
+    ).rejects.toThrow(/ya tiene su PDF/);
+    await expect(
+      rpc(duenio, (tx) => tx`select public.marcar_factura_en_drive(${id}, ${"x"})`),
+    ).rejects.toThrow(/no es válido/);
+    const [g] = await sql`select drive_id from facturas where id = ${id}`;
+    expect(g!.drive_id).toBe("archivoDrive_123");
+  });
+
   it("permisos: ventas no ve facturas; administración las guarda", async () => {
     expect(await rpc(ventas, (tx) => tx`select id from facturas`)).toHaveLength(0);
     await factura(administracion, {
