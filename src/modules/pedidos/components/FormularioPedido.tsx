@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatearGs, interpretarGs } from "@/lib/dinero";
 import { calcularTotales, interpretarCantidad, mostrarCantidad } from "../rules";
 import { leerFotoPedido, type EstadoFormulario } from "../actions";
 import { achicarFoto } from "@/lib/fotos";
 import { buscarCliente as clientePorNombre, leerPedido } from "../texto";
+import { UNIDADES } from "@/modules/productos/rules";
 
 type ClienteOpcion = { id: string; nombre: string; zona: string | null; tipo?: string };
 type ProductoOpcion = { id: string; nombre: string; unidad: string; precio: number };
@@ -15,6 +16,8 @@ type Linea = {
   clave: string;
   id?: string;
   producto_id: string;
+  /** Producto que no está en el catálogo: se da de alta al guardar el pedido. */
+  nuevo?: { clave: string };
   nombre: string;
   unidad: string;
   cantidad: string;
@@ -88,10 +91,51 @@ export function FormularioPedido(props: Props) {
     leyendo: false,
   });
 
-  async function leerFoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const original = e.target.files?.[0];
+  const [arrastrando, setArrastrando] = useState(false);
+
+  function elegirFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const archivo = e.target.files?.[0];
     e.target.value = "";
-    if (!original) return;
+    if (archivo) void leerFoto(archivo);
+  }
+
+  /** Foto arrastrada o pegada (Ctrl+V): toma la primera imagen. */
+  function imagenDe(datos: DataTransfer | null): File | null {
+    for (const archivo of Array.from(datos?.files ?? []))
+      if (archivo.type.startsWith("image/")) return archivo;
+    for (const item of Array.from(datos?.items ?? []))
+      if (item.kind === "file" && item.type.startsWith("image/")) return item.getAsFile();
+    return null;
+  }
+
+  function pegarImagen(e: React.ClipboardEvent) {
+    const imagen = imagenDe(e.clipboardData);
+    if (!imagen || foto.leyendo) return;
+    e.preventDefault();
+    void leerFoto(imagen);
+  }
+
+  // Ctrl+V de una imagen en cualquier parte de la pantalla (no al editar un pedido).
+  const leerFotoRef = useRef<(archivo: File) => void>(() => {});
+  useEffect(() => {
+    if (pedido) return;
+    function alPegar(e: ClipboardEvent) {
+      if (e.defaultPrevented) return;
+      const imagen = imagenDe(e.clipboardData);
+      if (!imagen) return;
+      e.preventDefault();
+      leerFotoRef.current(imagen);
+    }
+    document.addEventListener("paste", alPegar);
+    return () => document.removeEventListener("paste", alPegar);
+  }, [pedido]);
+
+  useEffect(() => {
+    leerFotoRef.current = (archivo) => void leerFoto(archivo);
+  });
+
+  async function leerFoto(original: File) {
+    if (foto.leyendo) return;
     setFoto({ leyendo: true });
     const datos = new FormData();
     datos.set("foto", await achicarFoto(original, 1600, "pedido.jpg"));
@@ -109,6 +153,7 @@ export function FormularioPedido(props: Props) {
   }
   const [lectura, setLectura] = useState<{
     leidos: number;
+    nuevos: string[];
     dudosos: string[];
     sinReconocer: string[];
     cliente: string | null;
@@ -143,9 +188,21 @@ export function FormularioPedido(props: Props) {
         precio: miles(p.precio),
       });
     }
+    for (const n of r.nuevos) {
+      const existente = nuevas.find(
+        (l) => l.nuevo && sinTildes(l.nombre) === sinTildes(n.nombre) && l.unidad === n.unidad,
+      );
+      if (existente) {
+        const previa = interpretarCantidad(existente.cantidad) ?? 0;
+        existente.cantidad = mostrarCantidad(previa + n.cantidad);
+        continue;
+      }
+      nuevas.push(lineaNueva(n.nombre, n.unidad, mostrarCantidad(n.cantidad), nuevas.length));
+    }
     setLineas(nuevas);
     setLectura({
-      leidos: r.renglones.length,
+      leidos: r.renglones.length + r.nuevos.length,
+      nuevos: r.nuevos.map((n) => n.nombre),
       dudosos: r.renglones
         .filter((x) => x.dudoso)
         .map(
@@ -175,10 +232,33 @@ export function FormularioPedido(props: Props) {
   const calculo = useMemo(() => {
     const renglones = lineas.map((l) => ({
       cantidad: interpretarCantidad(l.cantidad) ?? 0,
-      precio_unitario: interpretarGs(l.precio) ?? 0,
+      precio_unitario: interpretarGs(l.precio || "0") ?? 0,
     }));
     return calcularTotales(renglones, sinEnvio ? 0 : (interpretarGs(envio || "0") ?? 0));
   }, [lineas, envio, sinEnvio]);
+
+  function lineaNueva(nombre: string, unidad: string, cantidad: string, n: number): Linea {
+    const claveNueva = crypto.randomUUID();
+    return {
+      clave: `nuevo-${claveNueva}-${n}`,
+      producto_id: "",
+      nuevo: { clave: claveNueva },
+      nombre,
+      unidad: unidad in UNIDADES ? unidad : "unidad",
+      cantidad,
+      precio: "",
+    };
+  }
+
+  function agregarNuevo() {
+    const nombre = buscarProducto.trim();
+    if (nombre.length < 2) return;
+    setBuscarProducto("");
+    setLineas([
+      ...lineas,
+      lineaNueva(nombre[0]!.toUpperCase() + nombre.slice(1), "unidad", "1", lineas.length),
+    ]);
+  }
 
   function agregar(p: ProductoOpcion) {
     setBuscarProducto("");
@@ -196,7 +276,11 @@ export function FormularioPedido(props: Props) {
     ]);
   }
 
-  function cambiar(claveLinea: string, campo: "cantidad" | "precio", valor: string) {
+  function cambiar(
+    claveLinea: string,
+    campo: "cantidad" | "precio" | "nombre" | "unidad",
+    valor: string,
+  ) {
     setLineas(lineas.map((l) => (l.clave === claveLinea ? { ...l, [campo]: valor } : l)));
   }
 
@@ -207,9 +291,12 @@ export function FormularioPedido(props: Props) {
     notas,
     renglones: lineas.map((l) => ({
       ...(l.id ? { id: l.id } : {}),
-      producto_id: l.producto_id,
+      ...(l.nuevo
+        ? { nuevo: { clave: l.nuevo.clave, nombre: l.nombre, unidad: l.unidad } }
+        : { producto_id: l.producto_id }),
       cantidad: l.cantidad,
-      precio_unitario: interpretarGs(l.precio) ?? -1,
+      // Sin precio todavía: va en cero y se completa después.
+      precio_unitario: l.precio.trim() === "" ? 0 : (interpretarGs(l.precio) ?? -1),
     })),
   });
 
@@ -229,16 +316,33 @@ export function FormularioPedido(props: Props) {
           </summary>
           <div className="mt-2 space-y-2">
             <label
-              className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-marca-600 px-4 py-3 text-sm font-medium text-marca-800 hover:bg-marca-50 ${foto.leyendo ? "pointer-events-none opacity-60" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setArrastrando(true);
+              }}
+              onDragLeave={() => setArrastrando(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setArrastrando(false);
+                const imagen = imagenDe(e.dataTransfer);
+                if (imagen) void leerFoto(imagen);
+                else setFoto({ leyendo: false, error: "Eso no es una foto. Arrastrá una imagen." });
+              }}
+              className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-4 text-center text-sm font-medium text-marca-800 hover:bg-marca-50 ${arrastrando ? "border-marca-700 bg-marca-50" : "border-marca-600"} ${foto.leyendo ? "pointer-events-none opacity-60" : ""}`}
             >
               <input
                 type="file"
                 accept="image/*"
-                onChange={leerFoto}
+                onChange={elegirFoto}
                 disabled={foto.leyendo}
                 className="sr-only"
               />
-              {foto.leyendo ? "Leyendo la foto…" : "📷 Cargar foto del pedido"}
+              <span>{foto.leyendo ? "Leyendo la foto…" : "📷 Cargar foto del pedido"}</span>
+              {foto.leyendo ? null : (
+                <span className="text-xs font-normal text-stone-500">
+                  Tocá para elegirla, arrastrala acá o pegala con Ctrl+V
+                </span>
+              )}
             </label>
             {foto.aviso ? <p className="text-sm text-sky-900">{foto.aviso}</p> : null}
             {foto.error ? (
@@ -249,6 +353,7 @@ export function FormularioPedido(props: Props) {
             <textarea
               value={pegado}
               onChange={(e) => setPegado(e.target.value)}
+              onPaste={pegarImagen}
               rows={6}
               placeholder={
                 "Pedido 01 Nombre del cliente\n3 zanahorias\n1 kg batata\n1/2 cebolla blanca"
@@ -284,6 +389,18 @@ export function FormularioPedido(props: Props) {
               <p className="font-medium">Revisá estos:</p>
               <ul className="list-disc pl-5">
                 {lectura.dudosos.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {lectura.nuevos.length > 0 ? (
+            <div>
+              <p className="font-medium">
+                No están en el catálogo, los copié igual (ponéles el precio cuando lo sepas):
+              </p>
+              <ul className="list-disc pl-5">
+                {lectura.nuevos.map((d) => (
                   <li key={d}>{d}</li>
                 ))}
               </ul>
@@ -390,11 +507,37 @@ export function FormularioPedido(props: Props) {
           <ul className="mb-3 divide-y divide-stone-100 rounded-xl bg-white ring-1 ring-stone-200">
             {lineas.map((l, i) => {
               const cantidadMal = interpretarCantidad(l.cantidad) === null;
-              const precioMal = interpretarGs(l.precio) === null;
+              const precioMal = l.precio.trim() !== "" && interpretarGs(l.precio) === null;
               return (
                 <li key={l.clave} className="space-y-2 px-3 py-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{l.nombre}</span>
+                    {l.nuevo ? (
+                      <div className="flex flex-1 items-center gap-2">
+                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900">
+                          Nuevo
+                        </span>
+                        <input
+                          value={l.nombre}
+                          onChange={(e) => cambiar(l.clave, "nombre", e.target.value)}
+                          aria-label="Nombre del producto nuevo"
+                          className={`min-w-0 flex-1 rounded-md border px-2 py-1.5 text-base font-medium ${l.nombre.trim().length < 2 ? "border-red-400" : "border-stone-300"}`}
+                        />
+                        <select
+                          value={l.unidad}
+                          onChange={(e) => cambiar(l.clave, "unidad", e.target.value)}
+                          aria-label={`Unidad de ${l.nombre}`}
+                          className="rounded-md border border-stone-300 bg-white px-1 py-1.5 text-sm"
+                        >
+                          {Object.entries(UNIDADES).map(([valor, u]) => (
+                            <option key={valor} value={valor}>
+                              {u.nombre}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <span className="font-medium">{l.nombre}</span>
+                    )}
                     <button
                       type="button"
                       onClick={() => setLineas(lineas.filter((x) => x.clave !== l.clave))}
@@ -421,6 +564,7 @@ export function FormularioPedido(props: Props) {
                         value={l.precio}
                         onChange={(e) => cambiar(l.clave, "precio", e.target.value)}
                         inputMode="numeric"
+                        placeholder="después"
                         aria-label={`Precio de ${l.nombre}`}
                         className={`w-full rounded-md border px-2 py-2 text-base ${precioMal ? "border-red-400" : "border-stone-300"}`}
                       />
@@ -470,9 +614,9 @@ export function FormularioPedido(props: Props) {
           ) : buscarProducto.trim() ? (
             <p className="mt-1 text-sm text-stone-500">
               No está en el catálogo.{" "}
-              <Link href="/productos/nuevo" className="text-marca-700 underline">
-                Cargar producto
-              </Link>
+              <button type="button" onClick={agregarNuevo} className="text-marca-700 underline">
+                Agregar &quot;{buscarProducto.trim()}&quot; igual
+              </button>
             </p>
           ) : null}
         </div>

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { clienteSupabase } from "@/lib/supabase/servidor";
 import { verificarPermiso } from "@/lib/sesion";
 import { esquemaPedido } from "./validation";
+import { UNIDADES, type Unidad } from "@/modules/productos/rules";
 import { NOTA_PEDIDO_FIJO, PRODUCTO_PRESUPUESTO, claveFija } from "./fijos";
 import { empresasFijasDelDia } from "./queries";
 import { esFechaOperacionValida, hoyEnParaguay } from "@/lib/fechas";
@@ -39,15 +40,82 @@ function mensajeBase(mensaje: string): string {
   return "No se pudo guardar. Probá de nuevo en un momento.";
 }
 
+const esquemaNuevo = z.object({
+  clave: z.uuid(),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, { message: "Escribí el nombre de cada producto nuevo." })
+    .max(80, { message: "El nombre de un producto nuevo es demasiado largo." }),
+  unidad: z.enum(Object.keys(UNIDADES) as [Unidad], {
+    message: "Elegí la unidad de cada producto nuevo.",
+  }),
+});
+
+type Supabase = Awaited<ReturnType<typeof clienteSupabase>>;
+
+/**
+ * Los renglones que no estaban en el catálogo llegan con `nuevo`: se dan de alta como
+ * producto (categoría "Otros", precio del renglón) y el renglón queda apuntando a él.
+ * Si ya existe uno con ese nombre y unidad, se usa ese.
+ */
+async function resolverNuevos(
+  supabase: Supabase,
+  json: unknown,
+): Promise<{ json: unknown } | { error: string }> {
+  const renglones = (json as { renglones?: unknown[] } | null)?.renglones;
+  if (!Array.isArray(renglones) || !renglones.some((r) => (r as { nuevo?: unknown })?.nuevo))
+    return { json };
+  const acceso = await verificarPermiso("productos.crear");
+  if ("error" in acceso) return { error: "No tenés permiso para agregar productos nuevos." };
+  const resueltos = [];
+  for (const crudo of renglones) {
+    const { nuevo, ...renglon } = crudo as Record<string, unknown> & { nuevo?: unknown };
+    if (!nuevo) {
+      resueltos.push(renglon);
+      continue;
+    }
+    const n = esquemaNuevo.safeParse(nuevo);
+    if (!n.success) return { error: n.error.issues[0]?.message ?? "Revisá los productos nuevos." };
+    const precio = typeof renglon.precio_unitario === "number" ? renglon.precio_unitario : 0;
+    const { data: id, error } = await supabase.rpc("crear_producto", {
+      p_clave: n.data.clave,
+      p_datos: {
+        nombre: n.data.nombre,
+        categoria: "otros",
+        unidad: n.data.unidad,
+        precio: Math.max(0, precio),
+        notas: "Agregado desde un pedido.",
+      },
+    });
+    let productoId = id as string | null;
+    if (error || !productoId) {
+      const { data: existente } = await supabase
+        .from("productos")
+        .select("id")
+        .ilike("nombre", n.data.nombre.replace(/[%_\\]/g, "\\$&"))
+        .eq("unidad", n.data.unidad)
+        .limit(1)
+        .maybeSingle();
+      if (!existente) return { error: mensajeBase(error?.message ?? "") };
+      productoId = existente.id as string;
+    }
+    resueltos.push({ ...renglon, producto_id: productoId });
+  }
+  return { json: { ...(json as object), renglones: resueltos } };
+}
+
 export async function crearPedido(_: EstadoFormulario, datos: FormData): Promise<EstadoFormulario> {
   const acceso = await verificarPermiso("pedidos.crear");
   if ("error" in acceso) return acceso;
   const clave = z.uuid().safeParse(datos.get("clave"));
-  const resultado = esquemaPedido.safeParse(leerJson(datos));
+  const supabase = await clienteSupabase();
+  const conNuevos = await resolverNuevos(supabase, leerJson(datos));
+  if ("error" in conNuevos) return conNuevos;
+  const resultado = esquemaPedido.safeParse(conNuevos.json);
   if (!resultado.success)
     return { error: resultado.error.issues[0]?.message ?? "Revisá los datos." };
 
-  const supabase = await clienteSupabase();
   const { data: id, error } = await supabase.rpc("crear_pedido", {
     p_clave: clave.success ? clave.data : randomUUID(),
     p_datos: resultado.data,
@@ -65,11 +133,13 @@ export async function actualizarPedido(
 ): Promise<EstadoFormulario> {
   const acceso = await verificarPermiso("pedidos.editar");
   if ("error" in acceso) return acceso;
-  const resultado = esquemaPedido.safeParse(leerJson(datos));
+  const supabase = await clienteSupabase();
+  const conNuevos = await resolverNuevos(supabase, leerJson(datos));
+  if ("error" in conNuevos) return conNuevos;
+  const resultado = esquemaPedido.safeParse(conNuevos.json);
   if (!resultado.success)
     return { error: resultado.error.issues[0]?.message ?? "Revisá los datos." };
 
-  const supabase = await clienteSupabase();
   const { error } = await supabase.rpc("actualizar_pedido", { p_id: id, p_datos: resultado.data });
   if (error) return { error: mensajeBase(error.message) };
   revalidatePath("/pedidos");

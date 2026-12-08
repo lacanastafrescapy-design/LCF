@@ -81,10 +81,23 @@ describe("leerPedido", () => {
     expect(leidos("Queso 1/2")).toEqual([["que", 0.5, true]]);
   });
 
-  it("devuelve aparte lo que no reconoce y saltea el total", () => {
+  it("copia como producto nuevo lo que no está en el catálogo y saltea el total", () => {
     const r = leerPedido("2 berenjenas\nTOTAL: Gs. 74.000\n3 zanahorias", catalogo);
-    expect(r.sinReconocer).toEqual(["2 berenjenas"]);
+    expect(r.nuevos).toEqual([
+      { nombre: "Berenjenas", cantidad: 2, unidad: "unidad", linea: "2 berenjenas" },
+    ]);
+    expect(r.sinReconocer).toEqual([]);
     expect(r.renglones).toHaveLength(1);
+  });
+
+  it("arma el nombre nuevo con lo escrito, sin cantidad ni unidad", () => {
+    const r = leerPedido("1,5 kg Ñame morado\nqueso de cabra 2\nmaracuyá (?)\n7", []);
+    expect(r.nuevos.map((n) => [n.nombre, n.cantidad, n.unidad])).toEqual([
+      ["Ñame morado", 1.5, "kg"],
+      ["Queso de cabra", 2, "unidad"],
+      ["Maracuyá", 1, "unidad"],
+    ]);
+    expect(r.sinReconocer).toEqual(["7"]);
   });
 });
 
