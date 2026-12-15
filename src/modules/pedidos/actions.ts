@@ -310,3 +310,26 @@ export async function crearPedidosFijos(fecha: string): Promise<ResultadoFijos> 
   revalidatePath("/");
   return { creados };
 }
+
+/**
+ * Cambio de estado de un toque desde Hoy (Confirmar o ✓ Entregado): no cambia de pantalla,
+ * solo refresca los datos. La base valida el paso y el permiso igual que en el detalle.
+ */
+export async function cambiarEstadoRapido(
+  id: string,
+  estado: "confirmado" | "entregado",
+): Promise<EstadoFormulario> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Pedido inválido." };
+  const acceso = await verificarPermiso(PERMISO_ESTADO[estado]);
+  if ("error" in acceso) return acceso;
+  const supabase = await clienteSupabase();
+  const { error } = await supabase.rpc("cambiar_estado_pedido", {
+    p_id: id,
+    p_estado: estado,
+    p_motivo: null,
+  });
+  if (error) return { error: mensajeBase(error.message) };
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+  return {};
+}
