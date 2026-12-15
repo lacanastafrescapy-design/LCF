@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Fraunces } from "next/font/google";
+// Tipografías del CRM: Fraunces para títulos y cifras, Figtree para el texto. Vienen en el
+// paquete (sin pedirlas a Google al publicar ni en cada visita).
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/figtree";
 import "./globals.css";
-
-// Tipografías del CRM: Fraunces para títulos y cifras, Figtree para el texto. Next las sirve
-// desde la propia app (sin pedirlas a Google en cada visita).
-const titulo = Fraunces({ subsets: ["latin"], variable: "--fuente-titulo", display: "swap" });
-const texto = Figtree({ subsets: ["latin"], variable: "--fuente-texto", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "La Canasta Fresca", template: "%s · La Canasta Fresca" },
@@ -18,7 +16,7 @@ export const viewport: Viewport = { themeColor: "#153d1b", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-PY" className={`${titulo.variable} ${texto.variable}`}>
+    <html lang="es-PY">
       <body>{children}</body>
     </html>
   );

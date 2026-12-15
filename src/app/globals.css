@@ -29,8 +29,8 @@
   --color-stone-800: #2b382d;
   --color-stone-900: #1d2a1f;
 
-  --font-sans: var(--fuente-texto), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-titulo: var(--fuente-titulo), Georgia, serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-titulo: "Fraunces Variable", Georgia, serif;
 }
 
 html {
