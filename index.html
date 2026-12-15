@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La Canasta Fresca</title>
+<meta name="theme-color" content="#1d5638">
+<meta name="description" content="Clientes, pedidos y cobros de La Canasta Fresca">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LCF">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#fff;color:#17211b;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 20px calc(24px + env(safe-area-inset-bottom));text-align:center}
+img{width:min(62vw,260px);height:auto}
+.bar{width:120px;height:5px;border-radius:9px;background:#e6f1e8;overflow:hidden}
+.bar i{display:block;height:100%;width:40%;background:#f26b1d;border-radius:9px;animation:go 1s ease-in-out infinite}
+@keyframes go{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+p{margin:0;color:#5d6b62;max-width:340px}
+h1{font-size:22px;margin:0}
+input{width:100%;max-width:380px;font-size:16px;padding:14px;border:1.5px solid #cfdcd2;border-radius:14px}
+button,.btn{border:0;border-radius:14px;padding:14px 22px;min-height:50px;font-size:16px;font-weight:700;background:#f26b1d;color:#fff;cursor:pointer;text-decoration:none}
+.sec{background:#e6f1e8;color:#1d5638}
+.small{background:none;color:#5d6b62;font-weight:500;font-size:14px;min-height:44px;text-decoration:underline}
+.err{color:#b3261e;font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<img src="logo.png" alt="La Canasta Fresca" width="260" height="260">
+
+<section id="abrir" hidden>
+ <div class="bar" style="margin:0 auto 14px"><i></i></div>
+ <p>Abriendo tu CRM…</p>
+ <button class="small" id="cambiar">Cambiar el link de la app</button>
+</section>
+
+<section id="config" hidden style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%">
+ <h1>Conectá tu CRM</h1>
+ <p>Pegá una sola vez el link de tu app de Google. Es el que empieza con <b>script.google.com/macros/s/</b> y termina en <b>/exec</b>.</p>
+ <input id="url" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+ <div class="err" id="err" hidden>Ese link no parece el de tu app. Tiene que terminar en /exec.</div>
+ <button id="guardar">Guardar y abrir</button>
+ <button class="sec" id="instalar" hidden>📲 Instalar la app en el celular</button>
+ <p id="ios" hidden style="font-size:14px">En iPhone: tocá <b>Compartir</b> y después <b>“Agregar a pantalla de inicio”</b>.</p>
+</section>
+
+<script>
+{
+const K='lcf-app-url', ok=u=>/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec/.test(u);
+const $=id=>document.getElementById(id);
+let url='';try{url=localStorage.getItem(K)||''}catch{}
+const q=new URLSearchParams(location.search).get('app');if(q&&ok(q)){url=q;try{localStorage.setItem(K,q)}catch{}}
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let timer;
+function abrir(){ $('config').hidden=true;$('abrir').hidden=false;timer=setTimeout(()=>location.replace(url),standalone?500:900) }
+function config(){ clearTimeout(timer);$('abrir').hidden=true;$('config').hidden=false;$('url').value=url }
+$('cambiar').onclick=config;
+$('guardar').onclick=()=>{const v=$('url').value.trim();if(!ok(v)){$('err').hidden=false;return}url=v;try{localStorage.setItem(K,v)}catch{}abrir()};
+let ev=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('instalar').hidden=false});
+$('instalar').onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice;ev=null;$('instalar').hidden=true};
+if(/iphone|ipad/i.test(navigator.userAgent)&&!standalone)$('ios').hidden=false;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Primera vez (o desde el navegador sin instalar): mostrar la configuración para poder instalar
+if(url&&ok(url)&&standalone)abrir();else config();
+}
+</script>
+</body>
+</html>
