@@ -213,7 +213,10 @@ describe("importar_planilla", () => {
     expect(saldo!.saldo).toBe(12000 + 22200 - 12000);
 
     const [cobro] = await sql`select medio, referencia from public.cobros`;
-    expect(cobro).toMatchObject({ medio: "transferencia", referencia: "Planilla" });
+    expect(cobro).toMatchObject({
+      medio: "transferencia",
+      referencia: "Planilla 2026-12-02|cliente-a",
+    });
   });
 
   it("importar otra vez no duplica nada", async () => {

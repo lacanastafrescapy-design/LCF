@@ -196,7 +196,9 @@ begin
     v_entrega := greatest((x ->> 'fecha_entrega')::date, v_inicio);
     v_fecha := least(v_entrega, greatest(v_hoy, v_inicio));
     v_estado := coalesce(x ->> 'estado', 'tomado');
-    v_envio := coalesce((x ->> 'envio')::bigint, 0);
+    -- Grupo Petra no paga envío (la base lo pone en cero).
+    v_envio := case when (select tipo from public.clientes where id = v_cliente) = 'petra' then 0
+                    else coalesce((x ->> 'envio')::bigint, 0) end;
 
     insert into public.pedidos (
       cliente_id, fecha, fecha_entrega, estado, envio, notas,
@@ -204,7 +206,7 @@ begin
     ) values (
       v_cliente, v_fecha, v_entrega,
       case when v_estado = 'anulado' then 'tomado' else v_estado end,
-      v_envio, nullif(x ->> 'notas', ''),
+      0, nullif(x ->> 'notas', ''),
       case when v_estado in ('confirmado', 'entregado') then now() end,
       case when v_estado in ('confirmado', 'entregado') then auth.uid() end,
       case when v_estado = 'entregado' then now() end,
@@ -248,8 +250,9 @@ begin
     end if;
 
     update public.pedidos
-       set subtotal = v_total_productos,
-           total = v_total_productos + envio,
+       set envio = v_envio,
+           subtotal = v_total_productos,
+           total = v_total_productos + v_envio,
            costo = v_total_costo,
            costo_completo = v_costo_completo,
            cerrado_en = case when coalesce((x ->> 'cerrado')::boolean, false) then now() end,
@@ -289,7 +292,7 @@ begin
       (x ->> 'monto')::bigint,
       coalesce(x ->> 'medio', 'otro'),
       case when coalesce(x ->> 'medio', 'otro') = 'transferencia'
-           then coalesce(nullif(x ->> 'referencia', ''), 'Planilla') end,
+           then coalesce(nullif(x ->> 'referencia', ''), left('Planilla ' || (x ->> 'clave'), 80)) end,
       coalesce(nullif(x ->> 'notas', ''), 'Importado de la planilla.')
     )
     returning id into v_id;
