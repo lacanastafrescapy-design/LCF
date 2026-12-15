@@ -2,14 +2,35 @@
 
 @theme {
   /* Colores del logo de La Canasta Fresca */
-  --color-marca-50: #f2f7ef;
-  --color-marca-100: #dfeed9;
-  --color-marca-600: #2f6b2c;
-  --color-marca-700: #1f5223;
+  --color-marca-50: #eef5e6;
+  --color-marca-100: #e1eed3;
+  --color-marca-600: #2f6f3e;
+  --color-marca-700: #24592f;
   --color-marca-800: #153d1b;
   --color-naranja-600: #d9411f;
   --color-canasta-500: #cc8d36;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Cítrico: lo que hay que mirar (pendientes, avisos). */
+  --color-citrico-100: #fff0d6;
+  --color-citrico-500: #f29a1d;
+  --color-citrico-700: #9a5b05;
+
+  /*
+   * "Piedra" cálida: fondo crema y grises verdosos, como el CRM.
+   * Toda la app usa stone-*, así que cambiar la escala cambia el aspecto de todas las pantallas.
+   */
+  --color-stone-50: #f7f3e8;
+  --color-stone-100: #efe9d8;
+  --color-stone-200: #e6dfcb;
+  --color-stone-300: #d6cdb4;
+  --color-stone-400: #a3a892;
+  --color-stone-500: #6d7a6e;
+  --color-stone-600: #5d6b5f;
+  --color-stone-700: #3f4c41;
+  --color-stone-800: #2b382d;
+  --color-stone-900: #1d2a1f;
+
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-titulo: "Fraunces Variable", Georgia, serif;
 }
 
 html {
@@ -18,4 +39,25 @@ html {
 
 body {
   @apply bg-stone-50 text-stone-900 antialiased;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-titulo);
+    letter-spacing: -0.01em;
+  }
+  h1 {
+    font-weight: 700;
+  }
+  h2 {
+    font-weight: 650;
+  }
+}
+
+/* Números grandes (totales, tarjetas) con la tipografía de títulos. */
+.cifra {
+  font-family: var(--font-titulo);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

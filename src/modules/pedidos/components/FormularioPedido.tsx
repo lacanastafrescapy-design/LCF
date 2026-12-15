@@ -4,10 +4,16 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatearGs, interpretarGs } from "@/lib/dinero";
 import { calcularTotales, interpretarCantidad, mostrarCantidad } from "../rules";
-import { leerFotoPedido, type EstadoFormulario } from "../actions";
+import {
+  ayudaNuevoPedido,
+  leerFotoPedido,
+  type AyudaNuevoPedido,
+  type EstadoFormulario,
+} from "../actions";
 import { achicarFoto } from "@/lib/fotos";
 import { buscarCliente as clientePorNombre, leerPedido } from "../texto";
 import { UNIDADES } from "@/modules/productos/rules";
+import { formatearFecha } from "@/lib/fechas";
 
 type ClienteOpcion = { id: string; nombre: string; zona: string | null; tipo?: string };
 type ProductoOpcion = { id: string; nombre: string; unidad: string; precio: number };
@@ -85,6 +91,55 @@ export function FormularioPedido(props: Props) {
       precio: miles(r.precio_unitario),
     })),
   );
+
+  // Repetir el último pedido y avisar si ya tiene uno ese día (solo al cargar uno nuevo).
+  const [ayuda, setAyuda] = useState<(AyudaNuevoPedido & { para: string }) | null>(null);
+  const [repetido, setRepetido] = useState<string | null>(null);
+  useEffect(() => {
+    if (pedido || !cliente) return;
+    let vigente = true;
+    const para = `${cliente.id}|${fecha}`;
+    ayudaNuevoPedido(cliente.id, fecha)
+      .then((r) => {
+        if (vigente) setAyuda({ ...r, para });
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [pedido, cliente, fecha]);
+  const ayudaActual = ayuda && cliente && ayuda.para === `${cliente.id}|${fecha}` ? ayuda : null;
+
+  function repetirUltimo() {
+    const ultimo = ayudaActual?.ultimo;
+    if (!ultimo) return;
+    const nuevas = [...lineas];
+    let faltan = 0;
+    for (const r of ultimo.renglones) {
+      // Precio de hoy del catálogo; si el producto ya no está, no se puede repetir.
+      const p = productos.find((x) => x.id === r.producto_id);
+      if (!p) {
+        faltan++;
+        continue;
+      }
+      if (nuevas.some((l) => l.producto_id === p.id)) continue;
+      nuevas.push({
+        clave: `${p.id}-${Date.now()}-${nuevas.length}`,
+        producto_id: p.id,
+        nombre: p.nombre,
+        unidad: p.unidad,
+        cantidad: mostrarCantidad(r.cantidad),
+        precio: miles(p.precio > 0 ? p.precio : r.precio_unitario),
+      });
+    }
+    setLineas(nuevas);
+    setRepetido(
+      `Copié el pedido del ${formatearFecha(ultimo.fecha_entrega)} con los precios de hoy.` +
+        (faltan > 0
+          ? ` ${faltan} producto${faltan === 1 ? "" : "s"} ya no está${faltan === 1 ? "" : "n"} en el catálogo.`
+          : ""),
+    );
+  }
 
   const [pegado, setPegado] = useState("");
   const [foto, setFoto] = useState<{ leyendo: boolean; aviso?: string; error?: string }>({
@@ -436,7 +491,10 @@ export function FormularioPedido(props: Props) {
             {pedido ? null : (
               <button
                 type="button"
-                onClick={() => setCliente(null)}
+                onClick={() => {
+                  setCliente(null);
+                  setRepetido(null);
+                }}
                 className="text-sm font-medium text-marca-700"
               >
                 Cambiar
@@ -483,6 +541,50 @@ export function FormularioPedido(props: Props) {
           </div>
         )}
       </section>
+
+      {/* Repetir y aviso de duplicado */}
+      {ayudaActual && ayudaActual.mismoDia.length > 0 ? (
+        <p role="alert" className="rounded-xl bg-citrico-100 px-4 py-3 text-sm text-citrico-700">
+          ⚠️ {cliente?.nombre} ya tiene{" "}
+          {ayudaActual.mismoDia.length === 1
+            ? "un pedido"
+            : `${ayudaActual.mismoDia.length} pedidos`}{" "}
+          para el {formatearFecha(fecha)}:{" "}
+          {ayudaActual.mismoDia.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 ? ", " : ""}
+              <Link href={`/pedidos/${p.id}`} className="font-semibold underline">
+                {p.numero}
+              </Link>
+            </span>
+          ))}
+          . Si es lo mismo, mejor agregá los productos ahí.
+        </p>
+      ) : null}
+      {ayudaActual?.ultimo && ayudaActual.ultimo.renglones.length > 0 && !repetido ? (
+        <button
+          type="button"
+          onClick={repetirUltimo}
+          className="flex w-full items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-left ring-1 ring-marca-600 hover:bg-marca-50"
+        >
+          <span>
+            <span className="block font-semibold text-marca-800">↻ Repetir su último pedido</span>
+            <span className="block text-sm text-stone-600">
+              {formatearFecha(ayudaActual.ultimo.fecha_entrega)} ·{" "}
+              {ayudaActual.ultimo.renglones.length} producto
+              {ayudaActual.ultimo.renglones.length === 1 ? "" : "s"} · con los precios de hoy
+            </span>
+          </span>
+          <span aria-hidden className="text-xl text-marca-700">
+            ›
+          </span>
+        </button>
+      ) : null}
+      {repetido ? (
+        <p role="status" className="rounded-xl bg-marca-50 px-4 py-3 text-sm text-marca-800">
+          {repetido} Revisá las cantidades.
+        </p>
+      ) : null}
 
       {/* Fecha */}
       <section>

@@ -103,10 +103,10 @@ export const MODULOS: readonly Modulo[] = [
   },
   {
     ruta: "reportes",
-    nombre: "Reportes",
-    corto: "Reportes",
-    descripcion: "Dashboard y reportes del negocio",
-    etapa: 7,
+    nombre: "Resumen",
+    corto: "Resumen",
+    descripcion: "Ventas, ganancia, gastos y lo más vendido",
+    etapa: 3,
     principal: false,
   },
   {

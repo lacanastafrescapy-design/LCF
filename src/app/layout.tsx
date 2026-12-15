@@ -1,4 +1,8 @@
 import type { Metadata, Viewport } from "next";
+// Tipografías del CRM: Fraunces para títulos y cifras, Figtree para el texto. Vienen en el
+// paquete (sin pedirlas a Google al publicar ni en cada visita).
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/figtree";
 import "./globals.css";
 
 export const metadata: Metadata = {

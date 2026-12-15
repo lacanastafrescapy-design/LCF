@@ -244,7 +244,7 @@ describe("saldos y cobranza por pedido", () => {
       (tx) =>
         tx`select public.crear_pedido(${randomUUID()}, ${tx.json({
           cliente_id: c,
-          fecha_entrega: "2026-12-11",
+          fecha_entrega: ENTREGA,
           envio: 0,
           renglones: [{ producto_id: producto, cantidad: 1, precio_unitario: 99000 }],
         })})`,
