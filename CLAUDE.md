@@ -6,7 +6,7 @@ Idioma del producto y del dominio: español de Paraguay (voseo). Moneda: guaran�
 ## Reglas de negocio que nunca se rompen
 
 - Inicio de operaciones: **2026-12-01**. Ninguna operación con fecha anterior (trigger `lcf.exigir_fecha_operacion`).
-- No importar datos de las planillas ni del CRM anterior. No inventar datos comerciales. Datos de prueba: solo ficticios y evidentes.
+- Única excepción a "no importar datos de las planillas": la carga de "Gestión 2027" del 15/12/2026 (decisión 0007), por archivo y sin datos en el repositorio. No inventar datos comerciales. Datos de prueba: solo ficticios y evidentes.
 - Finanzas solo de la empresa. Dinero para el dueño = "retiro de socio".
 - Nada se borra: se anula o desactiva con motivo. Claves foráneas `on delete restrict`.
 - Toda tabla de negocio tiene auditoría (`lcf.registrar_auditoria`) y RLS.
