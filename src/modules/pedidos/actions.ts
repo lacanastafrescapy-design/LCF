@@ -333,3 +333,82 @@ export async function cambiarEstadoRapido(
   revalidatePath("/");
   return {};
 }
+
+export type AyudaNuevoPedido = {
+  /** Último pedido no anulado del cliente, para repetirlo con un toque. */
+  ultimo: {
+    numero: string;
+    fecha_entrega: string;
+    renglones: {
+      producto_id: string;
+      descripcion: string;
+      unidad: string;
+      cantidad: number;
+      precio_unitario: number;
+    }[];
+  } | null;
+  /** Pedidos que el cliente ya tiene para esa fecha de entrega (aviso de duplicado). */
+  mismoDia: { id: string; numero: string }[];
+};
+
+/** Lo que ayuda a cargar rápido: repetir el último pedido y avisar si ya hay uno ese día. */
+export async function ayudaNuevoPedido(
+  clienteId: string,
+  fechaEntrega: string,
+): Promise<AyudaNuevoPedido> {
+  const vacio = { ultimo: null, mismoDia: [] };
+  if (!/^[0-9a-f-]{36}$/i.test(clienteId) || !/^\d{4}-\d{2}-\d{2}$/.test(fechaEntrega))
+    return vacio;
+  const acceso = await verificarPermiso("pedidos.crear");
+  if ("error" in acceso) return vacio;
+  const supabase = await clienteSupabase();
+  const [ultimo, mismoDia] = await Promise.all([
+    supabase
+      .from("pedidos")
+      .select(
+        "numero, fecha_entrega, renglones:pedido_renglones(producto_id, descripcion, unidad, cantidad, precio_unitario, orden, activo)",
+      )
+      .eq("cliente_id", clienteId)
+      .neq("estado", "anulado")
+      .order("fecha_entrega", { ascending: false })
+      .order("creado_en", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("pedidos")
+      .select("id, numero")
+      .eq("cliente_id", clienteId)
+      .eq("fecha_entrega", fechaEntrega)
+      .neq("estado", "anulado")
+      .limit(5),
+  ]);
+  type Fila = {
+    producto_id: string;
+    descripcion: string;
+    unidad: string;
+    cantidad: number;
+    precio_unitario: number;
+    orden: number;
+    activo: boolean;
+  };
+  const u = ultimo.data as { numero: string; fecha_entrega: string; renglones: Fila[] } | null;
+  return {
+    ultimo: u
+      ? {
+          numero: u.numero,
+          fecha_entrega: u.fecha_entrega,
+          renglones: u.renglones
+            .filter((r) => r.activo)
+            .sort((a, b) => a.orden - b.orden)
+            .map((r) => ({
+              producto_id: r.producto_id,
+              descripcion: r.descripcion,
+              unidad: r.unidad,
+              cantidad: Number(r.cantidad),
+              precio_unitario: Number(r.precio_unitario),
+            })),
+        }
+      : null,
+    mismoDia: (mismoDia.data ?? []) as { id: string; numero: string }[],
+  };
+}
